@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>KASPER Analytics - График стратегий</title>
+    <script>
+        // Ultra-early boot diagnostics: show errors even if later scripts fail.
+        (function() {
+            function ensureBanner() {
+                if (document.getElementById('optixEarlyErrorBanner')) return;
+                const el = document.createElement('div');
+                el.id = 'optixEarlyErrorBanner';
+                el.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:2147483647;background:#b00020;color:#fff;padding:8px 10px;font:12px/1.4 Segoe UI,Tahoma,Arial,sans-serif;display:none;white-space:pre-wrap;';
+                el.textContent = '';
+                // Mount as early as possible.
+                const mount = () => {
+                    const parent = document.body || document.documentElement;
+                    if (parent && !el.parentNode) parent.appendChild(el);
+                };
+                mount();
+                document.addEventListener('DOMContentLoaded', mount);
+            }
+
+            function writeLog(line) {
+                try {
+                    const fs = require('fs');
+                    const os = require('os');
+                    const path = require('path');
+                    const logPath = path.join(os.homedir(), 'kasper_error.log');
+                    fs.appendFileSync(logPath, `[${new Date().toISOString()}] ${line}\n`);
+                } catch (_) {}
+            }
+
+            function showBanner(text, color) {
+                try {
+                    ensureBanner();
+                    const el = document.getElementById('optixEarlyErrorBanner');
+                    if (el) {
+                        el.style.display = 'block';
+                        el.style.background = color || '#b00020';
+                        el.textContent = text;
+                    }
+                } catch (_) {}
+            }
+
+            function showError(text) {
+                showBanner('KASPER Analytics error: ' + text, '#b00020');
+                writeLog('ERROR: ' + text);
+            }
+
+            function showInfo(text) {
+                showBanner('KASPER Analytics: ' + text, '#1b5e20');
+                writeLog('INFO: ' + text);
+            }
+
+            // Expose helpers globally so other scripts can report status.
+            window.__kasperShowError = showError;
+            window.__kasperShowInfo = showInfo;
+            window.__kasperPendingFileContents = null;
+            window.__kasperImportConsumed = false;
+
+            window.addEventListener('error', (e) => {
+                const msg = (e && e.message) ? e.message : 'unknown error';
+                const stack = (e && e.error && e.error.stack) ? e.error.stack : '';
+                showError(msg + (stack ? ('\n' + stack) : ''));
+            });
+            window.addEventListener('unhandledrejection', (e) => {
+                const msg = e && e.reason ? (e.reason.message || String(e.reason)) : 'unhandled rejection';
+                const stack = e && e.reason && e.reason.stack ? e.reason.stack : '';
+                showError(msg + (stack ? ('\n' + stack) : ''));
+            });
+
+            window.__kasperPickFilesNative = async function() {
+                try {
+                    const { ipcRenderer } = require('electron');
+                    const fs = require('fs');
+                    const paths = await ipcRenderer.invoke('kasper-open-files');
+                    if (!paths || paths.length === 0) return null;
+                    return paths.map(p => fs.readFileSync(p, 'utf8'));
+                } catch (e) {
+                    return null;
+                }
+            };
+
+            // Delegated click handler so the button works even if main script fails to attach listeners.
+            document.addEventListener('click', async (evt) => {
+                const t = evt && evt.target;
+                if (!t || t.id !== 'loadFileBtn') return;
+                if (window.__kasperLoadClickHandled) return;
+
+                // Try native picker; if successful, hand off to main app via a custom event.
+                const contents = await window.__kasperPickFilesNative();
+                if (contents) {
+                    window.__kasperPendingFileContents = contents;
+                    showInfo('Файлы прочитаны (native): ' + contents.length);
+                    window.dispatchEvent(new CustomEvent('kasper-files-picked', { detail: { contents } }));
+                    setTimeout(() => {
+                        if (!window.__kasperImportConsumed) showError('Импорт не запустился: обработчик не инициализирован');
+                    }, 800);
+                    return;
+                }
+
+                // Fallback to HTML file input (will work if the page is alive enough)
+                const fi = document.getElementById('fileInput');
+                if (fi) {
+                    fi.value = '';
+                    fi.click();
+                }
+            }, true);
+
+            // Early file input reader (fallback path): reads selected files and forwards them.
+            document.addEventListener('DOMContentLoaded', () => {
+                const fi = document.getElementById('fileInput');
+                if (!fi) return;
+                if (fi.__kasperEarlyBound) return;
+                fi.__kasperEarlyBound = true;
+
+                fi.addEventListener('change', () => {
+                    try {
+                        const files = fi.files;
+                        if (!files || !files.length) return;
+
+                        const reads = [];
+                        for (let i = 0; i < files.length; i++) {
+                            const file = files[i];
+                            reads.push(new Promise((resolve, reject) => {
+                                const reader = new FileReader();
+                                reader.onload = (e) => resolve(e && e.target ? e.target.result : '');
+                                reader.onerror = (e) => reject(e);
+                                reader.readAsText(file);
+                            }));
+                        }
+                        Promise.all(reads)
+                            .then((contents) => {
+                                window.__kasperPendingFileContents = contents;
+                                showInfo('Файлы прочитаны (input): ' + contents.length);
+                                window.dispatchEvent(new CustomEvent('kasper-files-picked', { detail: { contents } }));
+                                setTimeout(() => {
+                                    if (!window.__kasperImportConsumed) showError('Импорт не запустился: обработчик не инициализирован');
+                                }, 800);
+                            })
+                            .catch((err) => {
+                                showError('Ошибка чтения файла: ' + (err && err.message ? err.message : String(err)));
+                            });
+                    } catch (err) {
+                        showError('Ошибка выбора файла: ' + (err && err.message ? err.message : String(err)));
+                    }
+                });
+            });
+        })();
+    </script>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+</head>
+
+<body>
+    <div id="mainContainer">
+        <h1>KASPER Analytics (Web)</h1>
+        <p>Это статическая копия веб-версии приложения. Некоторые функции (файловая система, native dialogs) работают только в Electron.</p>
+        <input id="fileInput" type="file" multiple style="display:none" />
+        <button id="loadFileBtn">Загрузить файлы</button>
+        <div id="appRoot"></div>
+    </div>
+    <script src="main.js"></script>
+</body>
+
+</html>
