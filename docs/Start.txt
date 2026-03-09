@@ -1,0 +1,2 @@
+npm start
+npx electron-packager . "KASPER Analytics" --platform=win32 --arch=x64 --icon=assets/kasper_icon.ico --overwrite

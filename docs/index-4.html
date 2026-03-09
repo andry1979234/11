@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>KASPER Analytics - График стратегий</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 16px;
+            line-height: 1.5;
+            color: #333;
+            background-color: #ebebeb;
+        }
+
+        #mainContainer {
+            display: flex;
+            justify-content: center;
+        }
+
+        #strategyLabel {
+            font-size: 12px;
+            margin-bottom: 3px;
+            margin-top: 5px;
+        }
+
+        #chartContainer {
+            position: relative;
+            min-width: 600px;
+            height: 500px;
+            width: 100%;
+        }
+
+        #placeholderText li {
+            font-size: 14px;
+            list-style-type: auto;
+        }
+
+        pre.collapsible {
+            max-height: 25em;
+            /* примерно 3 строки, если высота строки ~1.5em */
+            overflow: hidden;
+            position: relative;
+            cursor: pointer;
+            background: #f5f5f5;
+            border: 1px solid #ccc;
+            padding: 10px;
+            transition: max-height 0.3s ease;
+        }
+
+        /* Псевдоэлемент затемнения внизу блока */
+        pre.collapsible::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 18em;
+            background: linear-gradient(to bottom, transparent, rgb(0 0 0));
+            pointer-events: none;
+        }
+
+        /* Стили для стрелки: позиция по центру по горизонтали, прижата к низу */
+        .arrow {
+            position: absolute;
+            left: 50%;
+            bottom: 5px;
+            transform: translateX(-50%);
+            font-size: 1.2em;
+            color: #8d8d8d;
+            pointer-events: none;
+            transition: transform 0.3s ease;
+            z-index: 99999;
+        }
+
+        /* Состояние раскрытого блока */
+        pre.collapsible.expanded {
+            max-height: none;
+            cursor: auto;
+        }
+
+        pre.collapsible.expanded::after {
+            display: none;
+        }
+
+        /* pre.collapsible.expanded .arrow {
+            transform: translateX(-50%) rotate(180deg);
+        } */
+
+        #placeholderText {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow-y: auto;
+            padding: 20px;
+            box-sizing: border-box;
+            background-color: #f7f7f7;
+            color: #555;
+            font-size: 16px;
+            z-index: 1;
+            border-radius: 7px;
+        }
+
+        #codeContainer {
+            position: relative;
+        }
+
+        .ifno p {
+            margin: 0;
+            font-size: 13px;
+            line-height: 1.2;
+            margin-bottom: 3px;
+        }
+
+        select {
+            border: 1px solid #cccccc;
+            outline: none;
+            font-size: 12px;
+            color: #393939;
+            padding: 8px 5px;
+            border-radius: 7px;
+            background: #f3f3f3;
+        }
+
+        select:focus {
+            border: 1px solid #cccccc;
+            outline: none;
+            box-shadow: none;
+        }
+
+        #zoomControls button {
+            background: #f3f3f3;
+            border: 1px solid #cccccc;
+            border-radius: 5px;
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+        }
+
+        #codeSnippet {
+            background-color: #2d2d2d;
+            color: #e9e22d;
+            font-family: 'Source Code Pro', Menlo, Monaco, Consolas, monospace;
+            font-size: 9px;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            margin: 5px 0;
+            text-align: left;
+        }
+
+        #copyCodeBtn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            font-size: 12px;
+            background-color: rgba(33, 150, 243, 0.8);
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            padding: 4px 8px;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.1s ease;
+        }
+
+        .leftMenu {
+            display: flex;
+            flex-direction: column;
+            margin-right: 20px;
+            min-width: 200px;
+            max-width: 280px;
+        }
+
+        .leftMenu a {
+            margin-bottom: 10px;
+            font-size: 20px;
+            text-decoration: none;
+            color: #2196F3;
+        }
+
+        .mb-5 {
+            margin-bottom: 5px;
+        }
+
+        #strategyInfo {
+            background: #f3f3f3;
+            border: 1px solid #cccccc;
+            border-radius: 7px;
+            padding: 10px;
+            margin-top: 10px;
+            display: none;
+        }
+
+        .leftMenu button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 7px;
+            color: white;
+            cursor: pointer;
+            margin-bottom: 10px;
+            white-space: nowrap;
+            transition: transform 0.1s ease;
+            background: #499bea;
+            background: -moz-linear-gradient(left, #499bea 0%, #207ce5 100%);
+            background: -webkit-gradient(left top, right top, color-stop(0%, #499bea), color-stop(100%, #207ce5));
+            background: -webkit-linear-gradient(left, #499bea 0%, #207ce5 100%);
+            background: -o-linear-gradient(left, #499bea 0%, #207ce5 100%);
+            background: -ms-linear-gradient(left, #499bea 0%, #207ce5 100%);
+            background: linear-gradient(to right, #499bea 0%, #207ce5 100%);
+            filter: progid:DXImageTransform.Microsoft.gradient(startColorstr='#499bea', endColorstr='#207ce5', GradientType=1);
+            -webkit-box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+            -moz-box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+            box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+        }
+
+        .leftMenu select {
+            margin-bottom: 10px;
+        }
+
+        #assetFilters {
+            max-width: 280px;
+            display: none;
+            margin-left: 20px;
+            min-width: 150px;
+        }
+
+        .assetItem {
+            margin-bottom: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            text-decoration: line-through;
+            border: 1px solid #cccccc;
+            border-radius: 7px;
+            padding: 5px;
+            background: #ffffff;
+            white-space: nowrap;
+            transition: transform 0.3s ease;
+            transform: translateX(0);
+            -webkit-box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+            -moz-box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+            box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+        }
+
+        .assetItem:hover {
+            transform: translateX(5px);
+        }
+
+        .assetItem.active {
+            text-decoration: none;
+            background: #f3f3f3;
+        }
+
+        #assetTypeSelector {
+            margin: 10px 0;
+            width: 100%;
+        }
+
+        #placeholderText ul {
+            margin: 5px;
+        }
+
+        .header-with-button {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 40px;
+            height: 20px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-switch label {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: 0.4s;
+            border-radius: 20px;
+        }
+
+        .toggle-switch label:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background-color: #fff;
+            transition: 0.4s;
+            border-radius: 50%;
+        }
+
+        .toggle-switch input:checked+label {
+            background-color: #2196F3;
+        }
+
+        .toggle-switch input:checked+label:before {
+            transform: translateX(20px);
+        }
+
+        #chartContainer {
+            position: relative;
+        }
+
+        #zoomControls {
+            position: absolute;
+            top: 18px;
+            right: 20px;
+            z-index: 10;
+            display: none;
+            gap: 5px;
+            flex-direction: column;
+        }
+
+        #dayLegend {
+            display: flex;
+            flex-wrap: wrap;
+        }
+
+        .dayItem {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            width: 100%;
+            margin-bottom: 5px;
+            font-size: 12px;
+            border: 1px solid #cccccc;
+            border-radius: 7px;
+            padding: 8px;
+            background: #f3f3f3;
+            white-space: nowrap;
+            justify-content: space-between;
+            transform: translateX(0);
+            -webkit-box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+            -moz-box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+            box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+        }
+
+        #loadFileBtn:hover,
+        #copyCodeBtn:hover {
+            transform: scale(1.02);
+        }
+
+        .dayItem:hover {
+            transform: translateX(-5px);
+        }
+
+        .daysProfit {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .dayColorBox {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+    </style>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/moment@2.29.1/min/moment-with-locales.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@1.2.1/dist/chartjs-plugin-zoom.min.js"></script>
+    <script>
+        moment.locale('ru');
+    </script>
+</head>
+
+<body>
+    <div style="padding: 50px 10%;">
+        <div id="mainContainer">
+            <div class="leftMenu">
+                <a href="#">
+                    <svg width="100%" height="50" viewBox="0 0 120 50" xmlns="http://www.w3.org/2000/svg">
+                        <g>
+                            <text x="10" y="40" font-size="34" fill="#2d2d2d" font-weight="900">KASPER</text>
+                            <text x="10" y="54" font-size="12" fill="#2d2d2d" font-weight="700">Analytics</text>
+                            <g transform="translate(33,-9)">
+                                <polyline points="10,30 20,15 30,25 40,10 50,20 60,10 " stroke="#e9e22d" stroke-width="2" fill="none" />
+                            </g>
+                        </g>
+                    </svg>
+                </a>
+                <button id="loadFileBtn">Загрузить данные</button>
+                <input type="file" id="fileInput" accept=".json, .txt" style="display: none" multiple />
+                <select id="strategySelect" style="display: none;"></select>
+
+                <div id="dayLegend"></div>
+
+                <div id="strategyInfo"></div>
+            </div>
+            <div id="chartContainer">
+
+                <div id="placeholderText">
+                    <p style="font-size: 18px; margin: 0 0 10px 0; text-align: center;">Анализ торговли PocketOptionRobot </p>
+
+                    Как пользоваться:
+                    <ul>
+                        <li>Откройте PocketOptionRobot и нажмите F12</li>
+                        <li>В терминале, выберите Console и вставьте код:
+                            <div id="codeContainer">
+                                <pre id="codeSnippet" class="collapsible">
+(async function() {
+    const dbName = 'pocketOptionRobot';
+    const storeName = 'history';
+    const openRequest = indexedDB.open(dbName);
+    openRequest.onsuccess = function(event) {
+        const db = event.target.result;
+        const tx = db.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        const getAllRequest = store.getAll();
+        getAllRequest.onsuccess = async function(e) {
+            const allData = e.target.result;
+            console.log('Полученные данные:', allData);
+            const jsonExport = JSON.stringify(allData, null, 2);
+            console.log('JSON:\n', jsonExport);
+            
+            // Если GM_setClipboard доступна, используем её
+            if (typeof GM_setClipboard === 'function') {
+                GM_setClipboard(jsonExport);
+                console.log('Данные скопированы в буфер через GM_setClipboard');
+            } else {
+                // Проверяем, находится ли документ в фокусе
+                if (document.hasFocus()) {
+                    try {
+                        await navigator.clipboard.writeText(jsonExport);
+                        console.log('Данные скопированы в буфер обмена через navigator.clipboard');
+                    } catch (err) {
+                        console.error('Ошибка копирования в буфер обмена:', err);
+                    }
+                } else {
+                    console.warn('Документ не в фокусе, копирование в буфер обмена пропущено.');
+                }
+            }
+            
+            // Создание Blob и инициирование скачивания файла
+            const blob = new Blob([jsonExport], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const now = new Date();
+            const timestamp = now.getFullYear() + '-' +
+                              (now.getMonth() + 1).toString().padStart(2, '0') + '-' +
+                              now.getDate().toString().padStart(2, '0') + '_' +
+                              now.getHours().toString().padStart(2, '0') + '-' +
+                              now.getMinutes().toString().padStart(2, '0') + '-' +
+                              now.getSeconds().toString().padStart(2, '0');
+            a.href = url;
+            a.download = `data_${timestamp}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        };
+        getAllRequest.onerror = function(e) {
+            console.error('Ошибка получения данных:', e);
+        };
+    };
+    openRequest.onerror = function(e) {
+        console.error('Ошибка открытия IndexedDB:', e);
+    };
+})();
+<div class="arrow">развернуть</div>
+</pre>
+                                <button id="copyCodeBtn">Копировать</button>
+                            </div>
+                        </li>
+                        <li>У вас скачается фаил с данными. Загрузите его в сервис.</li>
+                    </ul>
+                </div>
+                <canvas id="chartCanvas"></canvas>
+                <div id="zoomControls">
+                    <button id="zoomInBtn">+</button>
+                    <button id="zoomOutBtn">–</button>
+                    <button id="resetZoomBtn">
+                        <svg width="10" height="10" id="Layer_2" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" data-name="Layer 2">
+                            <path d="m58 30v2a26.023 26.023 0 1 1 -6.34-17h-10.66v4h17v-17h-4v9.622a29.987 29.987 0 1 0 8 20.378v-2z" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div id="assetFilters">
+                <div class="header-with-button" style="margin-bottom: 10px;">
+                    <p style="margin: 0; font-size: 12px;">Гладкий</p>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="smoothToggle">
+                        <label for="smoothToggle"></label>
+                    </div>
+                </div>
+                <div class="header-with-button">
+                    <p style="margin: 0; font-size: 12px;">Активы</p>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="toggleAllAssetsSwitch">
+                        <label for="toggleAllAssetsSwitch"></label>
+                    </div>
+                </div>
+                <select id="assetTypeSelector">
+                    <option value="all">Все</option>
+                    <option value="plus">Плюс</option>
+                    <option value="minus">Минус</option>
+                </select>
+                <div id="assetList"></div>
+            </div>
+        </div>
+    </div>
+    <script>
+        let localOffsetHours = 3;
+        let allData = {};
+        let currentChart = null;
+        let currentStrategy = null;
+        let assetFilter = {};
+        let assetStats = {};
+        let assetTypeFilter = "all";
+
+        // Массив с датами для текущей стратегии (отсортированный)
+        let dayList = [];
+        // Сопоставление "дата -> true/false"
+        let activeDays = {};
+        // Цвета для каждой даты (индекс соответствует порядку в dayList)
+        let dayColors = [];
+
+        // Переменные для режима сглаживания
+        let smoothMode = false;
+        const smoothTension = 1; // степень сглаживания
+
+        // При клике на кнопку "Загрузить данные" выбираем файл
+        document.getElementById("loadFileBtn").addEventListener("click", () => {
+            document.getElementById("fileInput").click();
+        });
+
+        document.getElementById("fileInput").addEventListener("change", function(event) {
+            const files = event.target.files;
+            if (!files.length) return;
+            let promises = [];
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                promises.push(new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        resolve(e.target.result);
+                    };
+                    reader.onerror = function(e) {
+                        reject(e);
+                    };
+                    reader.readAsText(file);
+                }));
+            }
+            Promise.all(promises)
+                .then(fileContents => {
+                    let combinedData = [];
+                    fileContents.forEach(fileContent => {
+                        let data;
+                        try {
+                            data = JSON.parse(fileContent);
+                            if (!Array.isArray(data)) {
+                                data = [data];
+                            }
+                        } catch (jsonError) {
+                            data = fileContent.split('\n').map(line => {
+                                try {
+                                    return JSON.parse(line);
+                                } catch (lineError) {
+                                    return null;
+                                }
+                            }).filter(item => item !== null);
+                        }
+                        combinedData = combinedData.concat(data);
+                    });
+                    if (combinedData.length === 0) {
+                        alert("Ошибка парсинга данных из файла(ов)");
+                        return;
+                    }
+                    processData(combinedData);
+                })
+                .catch(err => {
+                    alert("Ошибка при чтении файлов");
+                });
+        });
+
+        // Переключатель "Гладкий"
+        document.getElementById("smoothToggle").addEventListener("change", function() {
+            smoothMode = this.checked;
+            if (currentStrategy) {
+                updateEverything();
+            }
+        });
+
+        // Кнопки зума: +, – и сброс
+        document.getElementById("zoomInBtn").addEventListener("click", () => {
+            if (currentChart) currentChart.zoom(1.1);
+        });
+        document.getElementById("zoomOutBtn").addEventListener("click", () => {
+            if (currentChart) currentChart.zoom(0.9);
+        });
+        document.getElementById("resetZoomBtn").addEventListener("click", () => {
+            if (currentChart) currentChart.resetZoom();
+        });
+
+        // Переключатель "Toggle All" для активов
+        document.getElementById("toggleAllAssetsSwitch").addEventListener("change", (event) => {
+            if (!currentStrategy || !assetFilter[currentStrategy]) return;
+            let relevantAssets = getAssetsForActiveDays(currentStrategy);
+            if (relevantAssets.length === 0) return;
+
+            const turnOn = event.target.checked;
+            relevantAssets.forEach(asset => {
+                assetFilter[currentStrategy][asset] = turnOn;
+            });
+            createAssetFilters();
+            updateEverything();
+        });
+
+        // Фильтр "Плюс/Минус/Все"
+        document.getElementById("assetTypeSelector").addEventListener("change", function(e) {
+            assetTypeFilter = e.target.value;
+            createAssetFilters();
+            updateEverything();
+        });
+
+        // Обрабатываем все данные
+        function processData(dataArray) {
+    allData = {};
+    assetFilter = {};
+    assetStats = {};
+
+    // Множество для хранения requestId обработанных сделок
+    const uniqueTrades = new Set();
+
+    dataArray.forEach(record => {
+        // Используем requestId в качестве ключа
+        const tradeKey = record.requestId;
+        if (uniqueTrades.has(tradeKey)) {
+            return;
+        }
+        uniqueTrades.add(tradeKey);
+
+        let strategy = record.altStrategyName || "Unknown";
+        if (!allData[strategy]) allData[strategy] = {};
+        if (!assetFilter[strategy]) assetFilter[strategy] = {};
+        if (!assetStats[strategy]) assetStats[strategy] = {};
+
+        let asset = record.asset || "Unknown asset";
+        if (!(asset in assetFilter[strategy])) assetFilter[strategy][asset] = true;
+        if (!assetStats[strategy][asset]) {
+            assetStats[strategy][asset] = {
+                wins: 0,
+                losses: 0
+            };
+        }
+
+        let openMoment = moment(record.openTime, "YYYY-MM-DD HH:mm:ss").add(localOffsetHours, "hours");
+        let openDate = openMoment.toDate();
+        let dateStr = openMoment.format("DD.MM.YYYY");
+        let hourFloat = openDate.getHours() + openDate.getMinutes() / 60;
+
+        let openMs = record.openMs || null;
+        let openPrice = record.openPrice || null;
+        let closePrice = record.closePrice || null;
+        let difference = (openPrice !== null && closePrice !== null) ? (closePrice - openPrice) : null;
+
+        let profit = null;
+        if (Array.isArray(record.comments)) {
+            for (let c of record.comments) {
+                if (c.mark && c.mark.includes("comments.successclose") && c.parms && c.parms.profit !== undefined) {
+                    profit = c.parms.profit;
+                    break;
+                }
+            }
+        }
+        if (profit === null && record.profit !== undefined) profit = record.profit;
+        if (profit === null) profit = 0;
+
+        if (profit > 0) assetStats[strategy][asset].wins++;
+        else if (profit < 0) assetStats[strategy][asset].losses++;
+
+        if (!allData[strategy][dateStr]) {
+            allData[strategy][dateStr] = [];
+        }
+        allData[strategy][dateStr].push({
+            hourFloat,
+            openDate,
+            profit,
+            asset,
+            openMs,
+            openPrice,
+            closePrice,
+            difference,
+            action: record.action
+        });
+    });
+
+    // Сортировка сделок для каждой стратегии по времени открытия
+    for (let strat in allData) {
+        for (let dateStr in allData[strat]) {
+            allData[strat][dateStr].sort((a, b) => a.hourFloat - b.hourFloat);
+        }
+    }
+
+    // Обновляем список стратегий в select-элементе
+    const strategySelect = document.getElementById("strategySelect");
+    strategySelect.style.display = "none";
+    strategySelect.innerHTML = "";
+    Object.keys(allData).forEach(strategy => {
+        let option = document.createElement("option");
+        option.value = strategy;
+        option.innerText = strategy;
+        strategySelect.appendChild(option);
+    });
+
+    if (!document.getElementById("strategyLabel")) {
+        const label = document.createElement("label");
+        label.id = "strategyLabel";
+        label.innerText = "Стратегия";
+        strategySelect.parentNode.insertBefore(label, strategySelect);
+    }
+
+    strategySelect.addEventListener("change", (e) => {
+        selectStrategy(e.target.value);
+    });
+    if (strategySelect.options.length > 0) {
+        strategySelect.style.display = "block";
+        strategySelect.value = strategySelect.options[0].value;
+        selectStrategy(strategySelect.value);
+    }
+
+    if (Object.keys(allData).length > 0) {
+        document.getElementById("placeholderText").style.display = "none";
+    } else {
+        document.getElementById("placeholderText").style.display = "block";
+    }
+
+    if (Object.keys(allData).length > 0) {
+        document.getElementById("assetFilters").style.display = "block";
+    } else {
+        document.getElementById("assetFilters").style.display = "none";
+    }
+}
+
+
+
+        // Функция выбора стратегии
+        function selectStrategy(strategy) {
+            currentStrategy = strategy;
+            dayList = Object.keys(allData[strategy])
+                .filter(dateStr => moment(dateStr, "DD.MM.YYYY", true).isValid())
+                .sort((a, b) => moment(a, "DD.MM.YYYY") - moment(b, "DD.MM.YYYY"));
+
+            activeDays = {};
+            dayList.forEach(dateStr => {
+                activeDays[dateStr] = true;
+            });
+
+            dayColors = dayList.map((_, i) => getColorByIndex(i));
+
+            createDayLegend();
+            createAssetFilters();
+            updateEverything();
+        }
+
+        function createDayLegend() {
+            const legendContainer = document.getElementById("dayLegend");
+            legendContainer.innerHTML = "";
+
+            const header = document.createElement("div");
+            header.textContent = "Дни";
+            header.style.fontSize = "12px";
+            header.style.marginBottom = "3px";
+            header.style.marginTop = "5px";
+            legendContainer.appendChild(header);
+
+            dayList.forEach((dateStr, i) => {
+                const dayItem = document.createElement("div");
+                dayItem.className = "dayItem";
+
+                const colorBox = document.createElement("div");
+                colorBox.className = "dayColorBox";
+                colorBox.style.backgroundColor = dayColors[i];
+
+                const checkbox = document.createElement("input");
+                checkbox.type = "checkbox";
+                checkbox.style.display = "none";
+                checkbox.checked = activeDays[dateStr];
+
+                const dayAbbrev = moment(dateStr, "DD.MM.YYYY").format("ddd");
+                const label = document.createElement("span");
+                label.textContent = `${dateStr} ${dayAbbrev}`;
+                label.style.marginLeft = "4px";
+                label.style.textDecoration = activeDays[dateStr] ? "none" : "line-through";
+
+                let dayProfit = 0;
+                (allData[currentStrategy][dateStr] || []).forEach(trade => {
+                    if (assetFilter[currentStrategy][trade.asset]) {
+                        dayProfit += trade.profit;
+                    }
+                });
+
+                const arrowContainer = document.createElement("span");
+                arrowContainer.style.marginLeft = "auto";
+                if (dayProfit > 0) {
+                    arrowContainer.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24">
+                        <path fill="#00cf06" d="M4 12l1.41 1.41L11 7.83v12.34h2V7.83l5.59 5.58L20 12l-8-8-8 8z"/>
+                    </svg>`;
+                } else if (dayProfit < 0) {
+                    arrowContainer.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24">
+                        <path fill="#cf002a" d="M4 12l1.41-1.41L11 16.17V3.83h2v12.34l5.59-5.58L20 12l-8 8-8-8z"/>
+                    </svg>`;
+                }
+
+                dayItem.style.backgroundColor = activeDays[dateStr] ? "#f3f3f3" : "#fff";
+
+                dayItem.addEventListener("click", () => {
+                    activeDays[dateStr] = !activeDays[dateStr];
+                    checkbox.checked = activeDays[dateStr];
+                    label.style.textDecoration = activeDays[dateStr] ? "none" : "line-through";
+                    dayItem.style.backgroundColor = activeDays[dateStr] ? "#f3f3f3" : "#fff";
+                    updateEverything();
+                });
+
+                dayItem.appendChild(checkbox);
+                dayItem.appendChild(colorBox);
+                dayItem.appendChild(label);
+                if (arrowContainer.innerHTML !== "") {
+                    dayItem.appendChild(arrowContainer);
+                }
+                legendContainer.appendChild(dayItem);
+            });
+        }
+
+        // Общая функция пересчёта (график + инфо + список активов)
+        function updateEverything() {
+            loadChartForStrategy(currentStrategy);
+            updateStrategyInfo(currentStrategy);
+            createAssetFilters();
+        }
+
+        // Обновляем текстовую информацию (strategyInfo) с перерасчетом показателей
+        function updateStrategyInfo(strategy) {
+            let totalDeals = 0;
+            let buyPlus = 0;
+            let buyMinus = 0;
+            let sellPlus = 0;
+            let sellMinus = 0;
+            let delays = [];
+            let filteredTrades = [];
+
+            // Для агрегации по активам для расчёта скорректированного win rate
+            let assetWinsLosses = {};
+
+            dayList.forEach(dateStr => {
+                if (!activeDays[dateStr]) return;
+                const trades = allData[strategy][dateStr] || [];
+                trades.forEach(trade => {
+                    // Учитываем только сделки, для которых актив включен
+                    if (!assetFilter[strategy][trade.asset]) return;
+
+                    totalDeals++;
+                    if (trade.action === "call") {
+                        if (trade.profit > 0) buyPlus++;
+                        else buyMinus++;
+                    } else if (trade.action === "put") {
+                        if (trade.profit > 0) sellPlus++;
+                        else sellMinus++;
+                    }
+                    if (trade.openMs !== null && trade.openMs !== undefined) {
+                        delays.push(trade.openMs);
+                    }
+                    filteredTrades.push(trade);
+                    if (!assetWinsLosses[trade.asset]) {
+                        assetWinsLosses[trade.asset] = {
+                            wins: 0,
+                            losses: 0
+                        };
+                    }
+                    if (trade.profit > 0) assetWinsLosses[trade.asset].wins++;
+                    else if (trade.profit < 0) assetWinsLosses[trade.asset].losses++;
+                });
+            });
+
+            filteredTrades.sort((a, b) => new Date(a.openDate) - new Date(b.openDate));
+
+            let maxWinStreak = 0,
+                maxLossStreak = 0;
+            let currentWinStreak = 0,
+                currentLossStreak = 0;
+            filteredTrades.forEach(trade => {
+                if (trade.profit > 0) {
+                    currentWinStreak++;
+                    maxWinStreak = Math.max(maxWinStreak, currentWinStreak);
+                    currentLossStreak = 0;
+                } else if (trade.profit < 0) {
+                    currentLossStreak++;
+                    maxLossStreak = Math.max(maxLossStreak, currentLossStreak);
+                    currentWinStreak = 0;
+                } else {
+                    currentWinStreak = 0;
+                    currentLossStreak = 0;
+                }
+            });
+
+            let maxDelay = delays.length > 0 ? Math.max(...delays) : 0;
+            let avgDelay = delays.length > 0 ? delays.reduce((sum, d) => sum + d, 0) / delays.length : 0;
+
+            // Параметры для расчёта скорректированного win rate
+            const m = 5;
+            const C = 0.5;
+
+            let bestAsset = "";
+            let bestAdjusted = -Infinity;
+            let worstAsset = "";
+            let worstAdjusted = Infinity;
+            for (let asset in assetWinsLosses) {
+                let wins = assetWinsLosses[asset].wins;
+                let losses = assetWinsLosses[asset].losses;
+                let total = wins + losses;
+                let adjustedWinRate = (wins + m * C) / (total + m);
+                if (adjustedWinRate > bestAdjusted) {
+                    bestAdjusted = adjustedWinRate;
+                    bestAsset = asset;
+                }
+                if (adjustedWinRate < worstAdjusted) {
+                    worstAdjusted = adjustedWinRate;
+                    worstAsset = asset;
+                }
+            }
+
+            const infoDiv = document.getElementById("strategyInfo");
+            infoDiv.style.display = "block";
+            infoDiv.innerHTML = `
+        <div class="ifno">
+            <div class="daysProfit" style="margin-bottom: 10px;">
+                <p>Всего сделок:</p> <p style="font-weight: 700;">${totalDeals}</p>
+            </div>
+            <div class="daysProfit">
+                <p>Покупка:</p>
+                <p>${buyPlus}<svg width="10" height="10" viewBox="0 0 24 24">
+                        <path fill="#00cf06" d="M4 12l1.41 1.41L11 7.83v12.34h2V7.83l5.59 5.58L20 12l-8-8-8 8z"></path>
+                    </svg> ${buyMinus}<svg width="10" height="10" viewBox="0 0 24 24">
+                        <path fill="#cf002a" d="M4 12l1.41-1.41L11 16.17V3.83h2v12.34l5.59-5.58L20 12l-8 8-8-8z"></path>
+                    </svg></p>
+            </div>
+            <div class="daysProfit" style="margin-bottom: 10px;">
+                <p>Продажа:</p>
+                <p>${sellPlus}<svg width="10" height="10" viewBox="0 0 24 24">
+                        <path fill="#00cf06" d="M4 12l1.41 1.41L11 7.83v12.34h2V7.83l5.59 5.58L20 12l-8-8-8 8z"></path>
+                    </svg> ${sellMinus}<svg width="10" height="10" viewBox="0 0 24 24">
+                        <path fill="#cf002a" d="M4 12l1.41-1.41L11 16.17V3.83h2v12.34l5.59-5.58L20 12l-8 8-8-8z"></path>
+                    </svg></p>
+            </div>
+            <div class="daysProfit">
+                <p>Макс. отклик:</p> <p>${maxDelay} мс</p>
+            </div>
+            <div class="daysProfit" style="margin-bottom: 10px;">
+                <p>Сред. отклик:</p> <p>${Math.round(avgDelay)} мс</p>
+            </div>
+            <div class="daysProfit">
+                <p>Серия в плюс:</p> <p>${maxWinStreak}</p>
+            </div>
+            <div class="daysProfit" style="margin-bottom: 10px;">
+                <p>Серия в минус:</p> <p>${maxLossStreak}</p>
+            </div>
+            <div class="daysProfit">
+                <p>Лучшая пара:</p> <p>${bestAsset}</p>
+            </div>
+            <div class="daysProfit">
+                <p>Худшая пара:</p> <p>${worstAsset}</p>
+            </div>
+        </div>
+    `;
+        }
+
+        // Фильтр активов (учитываем только активные дни)
+        function createAssetFilters() {
+            const container = document.getElementById("assetList");
+            container.innerHTML = "";
+            if (!currentStrategy) return;
+
+            let aggregated = {};
+            dayList.forEach(dateStr => {
+                if (!activeDays[dateStr]) return;
+                const trades = allData[currentStrategy][dateStr] || [];
+                trades.forEach(trade => {
+                    if (!aggregated[trade.asset]) {
+                        aggregated[trade.asset] = {
+                            wins: 0,
+                            losses: 0
+                        };
+                    }
+                    if (trade.profit > 0) aggregated[trade.asset].wins++;
+                    else if (trade.profit < 0) aggregated[trade.asset].losses++;
+                });
+            });
+
+            let assets = Object.keys(aggregated).map(asset => {
+                let {
+                    wins,
+                    losses
+                } = aggregated[asset];
+                let total = wins + losses;
+                let ratio = total > 0 ? Math.round((wins / total) * 100) : 0;
+                let displayRatio = wins >= losses ? ratio : ratio - 100;
+                return {
+                    asset,
+                    wins,
+                    losses,
+                    displayRatio
+                };
+            });
+
+            if (assetTypeFilter === "plus") {
+                assets = assets.filter(a => a.wins >= a.losses)
+                    .sort((a, b) => b.displayRatio - a.displayRatio);
+            } else if (assetTypeFilter === "minus") {
+                assets = assets.filter(a => a.wins < a.losses)
+                    .sort((a, b) => a.displayRatio - b.displayRatio);
+            } else {
+                const plus = assets.filter(a => a.wins >= a.losses)
+                    .sort((a, b) => b.displayRatio - a.displayRatio);
+                const minus = assets.filter(a => a.wins < a.losses)
+                    .sort((a, b) => a.displayRatio - b.displayRatio);
+                assets = plus.concat(minus);
+            }
+
+            assets.forEach(({
+                asset,
+                wins,
+                losses,
+                displayRatio
+            }) => {
+                if (!assetFilter[currentStrategy].hasOwnProperty(asset)) {
+                    assetFilter[currentStrategy][asset] = true;
+                }
+                const item = document.createElement("div");
+                item.className = "assetItem" + (assetFilter[currentStrategy][asset] ? " active" : "");
+                let displayName = asset;
+                if (asset.includes("_otc")) {
+                    displayName = `
+                        <svg width="20" height="10" viewBox="0 0 40 20"
+                             xmlns="http://www.w3.org/2000/svg"
+                             style="vertical-align: middle;">
+                          <text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle"
+                                font-size="14" font-family="Arial, sans-serif" font-weight="bold"
+                                fill="#2196F3">
+                            OTC
+                          </text>
+                        </svg>
+                        ${asset.replace("_otc", "")}
+                    `;
+                }
+                item.innerHTML = `${displayName} ${wins}\\${losses}\\${displayRatio}%`;
+                item.addEventListener("click", () => {
+                    assetFilter[currentStrategy][asset] = !assetFilter[currentStrategy][asset];
+                    item.classList.toggle("active");
+                    updateEverything();
+                    updateToggleState();
+                });
+                container.appendChild(item);
+            });
+
+            updateToggleState();
+        }
+
+        // Узнаём, какие активы сейчас "релевантны"
+        function getAssetsForActiveDays(strategy) {
+            let setOfAssets = new Set();
+            dayList.forEach(dateStr => {
+                if (!activeDays[dateStr]) return;
+                (allData[strategy][dateStr] || []).forEach(trade => {
+                    setOfAssets.add(trade.asset);
+                });
+            });
+            return [...setOfAssets];
+        }
+
+        // Обновляем состояние переключателя "Toggle All Assets"
+        function updateToggleState() {
+            const toggle = document.getElementById("toggleAllAssetsSwitch");
+            if (!currentStrategy) return;
+            let relevantAssets = getAssetsForActiveDays(currentStrategy);
+            if (relevantAssets.length === 0) {
+                toggle.checked = false;
+                return;
+            }
+            const allActive = relevantAssets.every(asset => assetFilter[currentStrategy][asset]);
+            toggle.checked = allActive;
+        }
+
+        // Строим график с учётом активных дней и выбранных активов
+        function loadChartForStrategy(strategy) {
+            const ctx = document.getElementById("chartCanvas").getContext("2d");
+            let datasets = [];
+            let colorIndex = 0;
+            dayList.forEach((dateStr, i) => {
+                if (!activeDays[dateStr]) return;
+                let cumulative = 0;
+                let filtered = (allData[strategy][dateStr] || []).filter(trade => assetFilter[strategy][trade.asset]);
+                if (filtered.length === 0) return;
+
+                let points = filtered.map(trade => {
+                    cumulative += trade.profit;
+                    return {
+                        x: trade.hourFloat,
+                        y: cumulative,
+                        realDate: trade.openDate,
+                        ...trade
+                    };
+                });
+
+                datasets.push({
+                    label: dateStr,
+                    data: points,
+                    fill: false,
+                    borderColor: dayColors[i],
+                    borderWidth: 2,
+                    tension: smoothMode ? smoothTension : 0,
+                    pointRadius: smoothMode ? 0 : 3
+                });
+                colorIndex++;
+            });
+
+            if (currentChart) currentChart.destroy();
+            currentChart = new Chart(ctx, {
+                type: "line",
+                data: {
+                    datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: "linear",
+                            min: 0,
+                            max: 24,
+                            ticks: {
+                                stepSize: 1,
+                                callback: value => {
+                                    let h = Math.floor(value);
+                                    let m = Math.round((value - h) * 60);
+                                    return h.toString().padStart(2, "0") + ":" + m.toString().padStart(2, "0");
+                                }
+                            }
+                        },
+                        y: {
+                            beginAtZero: true
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                title: t => {
+                                    if (!t[0] || !t[0].raw) return "";
+                                    return "Дата/время: " + moment(t[0].raw.realDate).format("YYYY-MM-DD HH:mm:ss");
+                                },
+                                label: t => {
+                                    const d = t.raw;
+                                    if (!d) return "";
+                                    const diff = d.difference !== null ? d.difference.toFixed(6) : "n/a";
+                                    return [
+                                        "Актив: " + (d.asset || ""),
+                                        "openMs: " + (d.openMs !== null ? d.openMs : "n/a"),
+                                        "Цена открытия: " + (d.openPrice !== null ? d.openPrice : "n/a"),
+                                        "Цена закрытия: " + (d.closePrice !== null ? d.closePrice : "n/a"),
+                                        "Разница: " + diff
+                                    ];
+                                }
+                            }
+                        },
+                        zoom: {
+                            pan: {
+                                enabled: true,
+                                mode: 'xy'
+                            },
+                            zoom: {
+                                wheel: {
+                                    enabled: true
+                                },
+                                pinch: {
+                                    enabled: true
+                                },
+                                mode: 'xy'
+                            }
+                        }
+                    }
+                }
+            });
+            document.getElementById("placeholderText").style.display = "none";
+            document.getElementById("zoomControls").style.display = "flex";
+        }
+
+        function getColorByIndex(i) {
+            const colors = [
+                "#007bff", "#28a745", "#dc3545", "#ffc107", "#17a2b8",
+                "#6f42c1", "#fd7e14", "#20c997", "#e83e8c", "#6610f2"
+            ];
+            return colors[i % colors.length];
+        }
+
+        document.addEventListener("DOMContentLoaded", function() {
+            const copyBtn = document.getElementById("copyCodeBtn");
+            if (copyBtn) {
+                copyBtn.addEventListener("click", () => {
+                    const codeSnippet = document.getElementById("codeSnippet");
+                    const codeText = codeSnippet.textContent;
+                    navigator.clipboard.writeText(codeText).then(() => {
+                        alert("Содержимое скопировано!");
+                    }).catch(err => {
+                        alert("Ошибка при копировании: " + err);
+                    });
+                });
+            }
+        });
+    </script>
+
+    <script>
+        // При клике по блоку кода убираем ограничение высоты
+        document.getElementById('codeSnippet').addEventListener('click', function() {
+            this.classList.toggle('expanded');
+        });
+    </script>
+</body>
+
+</html>

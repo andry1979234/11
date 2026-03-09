@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>KASPER Analytics - График стратегий</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      color: #333;
+      background-color: #ebebeb;
+    }
+    #mainContainer {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    #dayLegendContainer {
+      display: none;
+      width: 100%;
+      margin-bottom: 10px;
+    }
+    .contentWrapper {
+      display: flex;
+      gap: 20px;
+      width: 100%;
+    }
+    #strategyLabel {
+      font-size: 12px;
+      margin-bottom: 3px;
+    }
+    #chartContainer {
+      position: relative;
+      min-width: 600px;
+      height: 500px;
+      width: 100%;
+    }
+    #placeholderText li {
+      font-size: 14px;
+      list-style-type: none;
+    }
+    pre.collapsible {
+      max-height: 25em;
+      overflow: hidden;
+      position: relative;
+      cursor: pointer;
+      background: #f5f5f5;
+      border: 1px solid #ccc;
+      padding: 10px;
+      transition: max-height 0.3s ease;
+    }
+    pre.collapsible::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 18em;
+      background: linear-gradient(to bottom, transparent, rgb(0 0 0));
+      pointer-events: none;
+    }
+    pre.collapsible.expanded {
+      max-height: none;
+      cursor: auto;
+    }
+    pre.collapsible.expanded::after {
+      display: none;
+    }
+    .dayColorBox {
+      animation: pulsate 2s infinite;
+    }
+    @keyframes pulsate {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.2); opacity: 0.7; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    p,
+    .assetItem,
+    .dayItem,
+    li,
+    label,
+    select,
+    #zoomControls,
+    div,
+    button,
+    a {
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      margin: 0 10%;
+      padding: 20px 0 10px 0;
+    }
+    #assetList {
+      overflow: auto;
+      height: 400px;
+      overflow-x: hidden;
+      padding-right: 5px;
+    }
+    #assetList::-webkit-scrollbar,
+    #strategySelect::-webkit-scrollbar {
+      width: 7px;
+      background-color: #ebebeb;
+    }
+    #assetList::-webkit-scrollbar-thumb {
+      border-radius: 10px;
+      background: #499bea;
+      background: -moz-linear-gradient(left, #499bea 0%, #207ce5 100%);
+      background: -webkit-gradient(left top, right top, color-stop(0%, #499bea), color-stop(100%, #207ce5));
+      background: -webkit-linear-gradient(left, #499bea 0%, #207ce5 100%);
+      background: -o-linear-gradient(left, #499bea 0%, #207ce5 100%);
+      background: -ms-linear-gradient(left, #499bea 0%, #207ce5 100%);
+      background: linear-gradient(to right, #499bea 0%, #207ce5 100%);
+      filter: progid:DXImageTransform.Microsoft.gradient(startColorstr='#499bea', endColorstr='#207ce5', GradientType=1);
+    }
+    select::-webkit-scrollbar-thumb {
+      border-radius: 10px;
+      background-color: rgb(78, 78, 78);
+      background: #338ae7;
+    }
+    #assetList::-webkit-scrollbar-track,
+    #strategySelect::-webkit-scrollbar-track {
+      border-radius: 10px;
+      background-color: #ccc;
+    }
+    #placeholderText {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      padding: 20px;
+      box-sizing: border-box;
+      background-color: #f7f7f7;
+      color: #555;
+      font-size: 16px;
+      z-index: 1;
+      border-radius: 7px;
+    }
+    #codeContainer {
+      position: relative;
+    }
+    .ifno p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.2;
+      margin-bottom: 3px;
+    }
+    select {
+      border: 1px solid #cccccc;
+      outline: none;
+      font-size: 12px;
+      color: #393939;
+      padding: 8px 5px;
+      border-radius: 7px;
+      background: #f3f3f3;
+    }
+    select:focus {
+      border: 1px solid #cccccc;
+      outline: none;
+      box-shadow: none;
+    }
+    #zoomControls button {
+      background: #f3f3f3;
+      border: 1px solid #cccccc;
+      border-radius: 5px;
+      width: 30px;
+      height: 30px;
+      cursor: pointer;
+    }
+    #codeSnippet {
+      background-color: #2d2d2d;
+      color: #e9e22d;
+      font-family: 'Source Code Pro', Menlo, Monaco, Consolas, monospace;
+      font-size: 9px;
+      padding: 10px;
+      border-radius: 4px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      margin: 5px 0;
+      text-align: left;
+    }
+    #copyCodeBtn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      font-size: 12px;
+      background-color: rgba(33, 150, 243, 0.8);
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      padding: 4px 8px;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.1s ease;
+    }
+    .leftMenu {
+      display: none;
+      flex-direction: column;
+      min-width: 200px;
+      max-width: 280px;
+    }
+    .leftMenu a {
+      margin-bottom: 10px;
+      font-size: 20px;
+      text-decoration: none;
+      color: #2196F3;
+    }
+    .mb-5 {
+      margin-bottom: 5px;
+    }
+    #strategyInfo {
+      background: #f3f3f3;
+      border: 1px solid #cccccc;
+      border-radius: 7px;
+      padding: 10px;
+      margin-top: 10px;
+      display: none;
+    }
+    header button {
+      height: 40px;
+      padding: 10px 15px;
+      border: none;
+      border-radius: 7px;
+      color: white;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.1s ease;
+      background: #499bea;
+      background: -moz-linear-gradient(left, #499bea 0%, #207ce5 100%);
+      background: -webkit-gradient(left top, right top, color-stop(0%, #499bea), color-stop(100%, #207ce5));
+      background: -webkit-linear-gradient(left, #499bea 0%, #207ce5 100%);
+      background: -o-linear-gradient(left, #499bea 0%, #207ce5 100%);
+      background: -ms-linear-gradient(left, #499bea 0%, #207ce5 100%);
+      background: linear-gradient(to right, #499bea 0%, #207ce5 100%);
+      filter: progid:DXImageTransform.Microsoft.gradient(startColorstr='#499bea', endColorstr='#207ce5', GradientType=1);
+      -webkit-box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+      -moz-box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+      box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+    }
+    .leftMenu select {
+      margin-bottom: 10px;
+    }
+    #assetFilters {
+      max-width: 280px;
+      display: none;
+      min-width: 200px;
+    }
+    .SerStat li:hover {
+      text-decoration: underline;
+    }
+    .assetItem {
+      margin-bottom: 5px;
+      cursor: pointer;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      text-decoration: line-through;
+      border: 1px solid #cccccc;
+      border-radius: 7px;
+      padding: 5px;
+      background: #ffffff;
+      white-space: nowrap;
+      transition: transform 0.3s ease;
+      -webkit-box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+      -moz-box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+      box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+    }
+    .assetItem.active {
+      text-decoration: none;
+      background: #f3f3f3;
+    }
+    #assetTypeSelector {
+      margin: 10px 0;
+      width: 100%;
+    }
+    #placeholderText ul {
+      margin: 5px;
+      list-style: none;
+      padding-left: 0;
+    }
+    .header-with-button {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 20px;
+    }
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .toggle-switch label {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #ccc;
+      transition: 0.4s;
+      border-radius: 20px;
+    }
+    .toggle-switch label:before {
+      position: absolute;
+      content: "";
+      height: 14px;
+      width: 14px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #fff;
+      transition: 0.4s;
+      border-radius: 50%;
+    }
+    .toggle-switch input:checked+label {
+      background: #499bea;
+      background: -moz-linear-gradient(left, #499bea 0%, #207ce5 100%);
+      background: -webkit-gradient(left top, right top, color-stop(0%, #499bea), color-stop(100%, #207ce5));
+      background: -webkit-linear-gradient(left, #499bea 0%, #207ce5 100%);
+      background: -o-linear-gradient(left, #499bea 0%, #207ce5 100%);
+      background: -ms-linear-gradient(left, #499bea 0%, #207ce5 100%);
+      background: linear-gradient(to right, #499bea 0%, #207ce5 100%);
+      filter: progid:DXImageTransform.Microsoft.gradient(startColorstr='#499bea', endColorstr='#207ce5', GradientType=1);
+    }
+    .toggle-switch input:checked+label:before {
+      transform: translateX(20px);
+    }
+    #chartContainer {
+      position: relative;
+    }
+    #zoomControls {
+      position: absolute;
+      top: 18px;
+      right: 20px;
+      z-index: 10;
+      display: none;
+      gap: 5px;
+      flex-direction: column;
+    }
+    #dayLegend {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin: 0 220px;
+      flex-wrap: wrap;
+    }
+    .SerStat ul {
+      padding: 0;
+      list-style: none;
+      font-size: 13px;
+      line-height: 1.3;
+      margin: 0;
+      text-align: end;
+      color: #247fe5;
+    }
+    .SerStat {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+    }
+    .dayItem {
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      font-size: 12px;
+      border: 1px solid #cccccc;
+      border-radius: 7px;
+      padding: 8px;
+      background: #f3f3f3;
+      white-space: nowrap;
+      justify-content: space-between;
+      -webkit-box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+      -moz-box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+      box-shadow: 4px 4px 5px -5px rgba(34, 60, 80, 0.6);
+    }
+    #loadFileBtn:hover,
+    #copyCodeBtn:hover {
+      transform: scale(1.02);
+    }
+    .daysProfit {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .dayColorBox {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+  </style>
+  <!-- Подключаем библиотеки: Chart.js, moment.js, chartjs-plugin-zoom и XLSX (SheetJS) для Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/moment@2.29.1/min/moment-with-locales.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@1.2.1/dist/chartjs-plugin-zoom.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <script>
+    moment.locale('ru');
+  </script>
+</head>
+<body>
+  <header>
+    <a href="#">
+      <svg width="100%" height="50" viewBox="0 0 120 50" xmlns="http://www.w3.org/2000/svg">
+        <g>
+          <text x="7" y="40" font-size="34" fill="#2d2d2d" font-weight="900">KASPER</text>
+          <text x="7" y="54" font-size="12" fill="#2d2d2d" font-weight="700">Analytics</text>
+          <g transform="translate(30,-10)">
+            <polyline points="10,30 20,15 30,25 40,10 50,20 60,10 " stroke="#e9e22d" stroke-width="2" fill="none" />
+          </g>
+        </g>
+      </svg>
+    </a>
+    <button id="loadFileBtn">Загрузить данные</button>
+    <!-- Обновлённый accept для поддержки Excel -->
+    <input type="file" id="fileInput" accept=".json, .txt, .xlsx, .xls" style="display: none" multiple />
+  </header>
+  <div style="padding: 0 10% 20px 10%;">
+    <div id="mainContainer">
+      <div id="dayLegendContainer">
+        <div id="dayLegend"></div>
+      </div>
+      <div class="contentWrapper">
+        <div class="leftMenu">
+          <select id="strategySelect" style="display: none;"></select>
+          <div id="strategyInfo"></div>
+        </div>
+        <div id="chartContainer">
+          <div id="placeholderText">
+            <p style="font-size: 18px; margin: 0 0 10px 0; text-align: center;">Анализ торговли PocketOptionRobot</p>
+            Как пользоваться:
+            <ul>
+              <li>Откройте PocketOptionRobot и нажмите F12</li>
+              <li>В терминале, выберите Console и вставьте код:
+                <div id="codeContainer">
+                  <pre id="codeSnippet" class="collapsible">
+(async function() {
+    const openRequest = indexedDB.open('pocketOptionRobot');
+    openRequest.onsuccess = function(event) {
+        const db = event.target.result;
+        const tx = db.transaction('history', 'readonly');
+        const store = tx.objectStore('history');
+        const getAllRequest = store.getAll();
+        getAllRequest.onsuccess = async function(e) {
+            const jsonExport = JSON.stringify(e.target.result, null, 2);
+            try {
+                await navigator.clipboard.writeText(jsonExport);
+            } catch (err) {
+                console.error('Clipboard error:', err);
+            }
+            const blob = new Blob([jsonExport], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const now = new Date();
+            const timestamp = now.getFullYear() + '-' +
+                              (now.getMonth() + 1).toString().padStart(2, '0') + '-' +
+                              now.getDate().toString().padStart(2, '0') + '_' +
+                              now.getHours().toString().padStart(2, '0') + '-' +
+                              now.getMinutes().toString().padStart(2, '0') + '-' +
+                              now.getSeconds().toString().padStart(2, '0');
+            a.href = url;
+            a.download = `data_${timestamp}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        };
+        getAllRequest.onerror = function(e) {
+            console.error('GetAll error:', e);
+        };
+    };
+    openRequest.onerror = function(e) {
+        console.error('Open error:', e);
+    };
+})();
+                  </pre>
+                  <button id="copyCodeBtn">Копировать</button>
+                </div>
+              </li>
+              <li>У вас скачается файл с данными. Загрузите его в сервис.</li>
+            </ul>
+          </div>
+          <canvas id="chartCanvas"></canvas>
+          <div id="zoomControls">
+            <button id="zoomInBtn">+</button>
+            <button id="zoomOutBtn">–</button>
+            <button id="resetZoomBtn">
+              <svg width="10" height="10" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+                <path d="m58 30v2a26.023 26.023 0 1 1 -6.34-17h-10.66v4h17v-17h-4v9.622a29.987 29.987 0 1 0 8 20.378v-2z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div id="assetFilters">
+          <div class="header-with-button" style="margin-bottom: 10px;">
+            <p style="margin: 0; font-size: 12px;">Симуляция</p>
+            <div class="toggle-switch">
+              <input type="checkbox" id="simulationToggle">
+              <label for="simulationToggle"></label>
+            </div>
+          </div>
+          <div class="header-with-button" style="margin-bottom: 10px;">
+            <p style="margin: 0; font-size: 12px;">Гладкий</p>
+            <div class="toggle-switch">
+              <input type="checkbox" id="smoothToggle">
+              <label for="smoothToggle"></label>
+            </div>
+          </div>
+          <div class="header-with-button">
+            <p style="margin: 0; font-size: 12px;">Активы</p>
+            <div class="toggle-switch">
+              <input type="checkbox" id="toggleAllAssetsSwitch">
+              <label for="toggleAllAssetsSwitch"></label>
+            </div>
+          </div>
+          <select id="assetTypeSelector">
+            <option value="all">Все</option>
+            <option value="plus">Плюс</option>
+            <option value="minus">Минус</option>
+          </select>
+          <div id="assetList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    // Глобальные переменные
+    let localOffsetHours = 3;
+    let allData = {};
+    let currentChart = null;
+    let currentStrategy = null;
+    let assetFilter = {};
+    let assetStats = {};
+    let assetTypeFilter = "all";
+    let dayList = [];
+    let activeDays = {};
+    let dayColors = [];
+    let smoothMode = false;
+    const smoothTension = 1;
+    let highlightedSeries = null;
+    let simulationEnabled = false;
+
+    // Обработчики переключателей
+    document.getElementById("loadFileBtn").addEventListener("click", () => {
+      document.getElementById("fileInput").click();
+    });
+
+    document.getElementById("fileInput").addEventListener("change", function(event) {
+      const files = event.target.files;
+      if (!files.length) return;
+      let promises = [];
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        if (/\.(xlsx|xls)$/i.test(file.name)) {
+          promises.push(new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+              const data = new Uint8Array(e.target.result);
+              const workbook = XLSX.read(data, {type: "array"});
+              const firstSheetName = workbook.SheetNames[0];
+              const worksheet = workbook.Sheets[firstSheetName];
+              const rows = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+              const records = [];
+              let startRow = 0;
+              if (rows.length > 0 && typeof rows[0][0] === "string" && !/^(call|put)$/i.test(rows[0][0].trim())) {
+                startRow = 1;
+              }
+              for (let j = startRow; j < rows.length; j++) {
+                const row = rows[j];
+                if (row.length < 10) continue;
+                // Маппинг: A => action, C => altStrategyName, D => asset, E => openTime, F => closeTime, G => openPrice, H => closePrice, J => profit
+                const record = {
+                  requestId: "excel_" + j,
+                  action: row[0] ? row[0].toString().trim() : "Unknown",
+                  altStrategyName: row[2] ? row[2].toString().trim() : "Unknown",
+                  asset: row[3] ? row[3].toString().trim() : "Unknown asset",
+                  openTime: row[4] ? row[4].toString().trim() : "",
+                  closeTime: row[5] ? row[5].toString().trim() : "",
+                  openPrice: row[6] ? parseFloat(row[6]) : null,
+                  closePrice: row[7] ? parseFloat(row[7]) : null,
+                  profit: row[9] ? parseFloat(row[9]) : 0,
+                  openMs: null
+                };
+                records.push(record);
+              }
+              resolve(records);
+            };
+            reader.onerror = function(e) { reject(e); };
+            reader.readAsArrayBuffer(file);
+          }));
+        } else {
+          promises.push(new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+              let data;
+              try {
+                data = JSON.parse(e.target.result);
+                if (!Array.isArray(data)) data = [data];
+              } catch (jsonError) {
+                data = e.target.result.split('\n').map(line => {
+                  try { return JSON.parse(line); }
+                  catch (lineError) { return null; }
+                }).filter(item => item !== null);
+              }
+              resolve(data);
+            };
+            reader.onerror = function(e) { reject(e); };
+            reader.readAsText(file);
+          }));
+        }
+      }
+      Promise.all(promises)
+        .then(results => {
+          let combinedData = [];
+          results.forEach(dataArray => { combinedData = combinedData.concat(dataArray); });
+          if (combinedData.length === 0) {
+            alert("Ошибка парсинга данных из файла(ов)");
+            return;
+          }
+          processData(combinedData);
+        })
+        .catch(err => { alert("Ошибка при чтении файлов"); });
+    });
+
+    // Переключатели гладкого режима и симуляции
+    document.getElementById("smoothToggle").addEventListener("change", function() {
+      smoothMode = this.checked;
+      if (currentStrategy) updateEverything();
+    });
+    document.getElementById("simulationToggle").addEventListener("change", function() {
+      simulationEnabled = this.checked;
+      updateEverything();
+    });
+    document.getElementById("zoomInBtn").addEventListener("click", () => { if (currentChart) currentChart.zoom(1.1); });
+    document.getElementById("zoomOutBtn").addEventListener("click", () => { if (currentChart) currentChart.zoom(0.9); });
+    document.getElementById("resetZoomBtn").addEventListener("click", () => { if (currentChart) currentChart.resetZoom(); });
+    document.getElementById("toggleAllAssetsSwitch").addEventListener("change", (event) => {
+      if (!currentStrategy || !assetFilter[currentStrategy]) return;
+      let relevantAssets = getAssetsForActiveDays(currentStrategy);
+      if (!relevantAssets.length) return;
+      const turnOn = event.target.checked;
+      relevantAssets.forEach(asset => { assetFilter[currentStrategy][asset] = turnOn; });
+      createAssetFilters();
+      updateEverything();
+    });
+    document.getElementById("assetTypeSelector").addEventListener("change", function(e) {
+      assetTypeFilter = e.target.value;
+      createAssetFilters();
+      updateEverything();
+    });
+
+    function processData(dataArray) {
+      allData = {};
+      assetFilter = {};
+      assetStats = {};
+      const uniqueTrades = new Set();
+      dataArray.forEach(record => {
+        const tradeKey = record.requestId;
+        if (uniqueTrades.has(tradeKey)) return;
+        uniqueTrades.add(tradeKey);
+        let strategy = record.altStrategyName || "Unknown";
+        if (!allData[strategy]) allData[strategy] = {};
+        if (!assetFilter[strategy]) assetFilter[strategy] = {};
+        if (!assetStats[strategy]) assetStats[strategy] = {};
+        let asset = record.asset || "Unknown asset";
+        if (!(asset in assetFilter[strategy])) assetFilter[strategy][asset] = true;
+        if (!assetStats[strategy][asset]) assetStats[strategy][asset] = { wins: 0, losses: 0 };
+        let openMoment = moment(record.openTime, "YYYY-MM-DD HH:mm:ss").add(localOffsetHours, "hours");
+        if (!openMoment.isValid()) openMoment = moment(record.openTime);
+        let openDate = openMoment.toDate();
+        let dateStr = openMoment.format("DD.MM.YYYY");
+        let hourFloat = openDate.getHours() + openDate.getMinutes() / 60;
+        let openMs = record.openMs || null;
+        let openPrice = record.openPrice || null;
+        let closePrice = record.closePrice || null;
+        let difference = (openPrice !== null && closePrice !== null) ? (closePrice - openPrice) : null;
+        let profit = (record.profit !== undefined) ? record.profit : 0;
+        if (profit > 0) assetStats[strategy][asset].wins++;
+        else if (profit < 0) assetStats[strategy][asset].losses++;
+        if (!allData[strategy][dateStr]) allData[strategy][dateStr] = [];
+        allData[strategy][dateStr].push({
+          hourFloat, openDate, profit, asset, openMs, openPrice, closePrice, difference, action: record.action
+        });
+      });
+      for (let strat in allData) {
+        for (let dateStr in allData[strat]) {
+          allData[strat][dateStr].sort((a, b) => a.hourFloat - b.hourFloat);
+        }
+      }
+      const strategySelect = document.getElementById("strategySelect");
+      strategySelect.style.display = "none";
+      strategySelect.innerHTML = "";
+      Object.keys(allData).forEach(strategy => {
+        let option = document.createElement("option");
+        option.value = strategy;
+        option.innerText = strategy;
+        strategySelect.appendChild(option);
+      });
+      if (!document.getElementById("strategyLabel")) {
+        const label = document.createElement("label");
+        label.id = "strategyLabel";
+        label.innerText = "Стратегия";
+        strategySelect.parentNode.insertBefore(label, strategySelect);
+      }
+      strategySelect.addEventListener("change", (e) => { selectStrategy(e.target.value); });
+      if (strategySelect.options.length > 0) {
+        strategySelect.style.display = "block";
+        strategySelect.value = strategySelect.options[0].value;
+        selectStrategy(strategySelect.value);
+      }
+      if (Object.keys(allData).length > 0) {
+        document.getElementById("placeholderText").style.display = "none";
+        document.getElementById("assetFilters").style.display = "block";
+        document.querySelector('.leftMenu').style.display = "flex";
+        document.getElementById("dayLegendContainer").style.display = "block";
+      } else {
+        document.getElementById("placeholderText").style.display = "block";
+        document.getElementById("assetFilters").style.display = "none";
+        document.querySelector('.leftMenu').style.display = "none";
+        document.getElementById("dayLegendContainer").style.display = "none";
+      }
+    }
+
+    function selectStrategy(strategy) {
+      currentStrategy = strategy;
+      highlightedSeries = null;
+      dayList = Object.keys(allData[strategy])
+                .filter(dateStr => moment(dateStr, "DD.MM.YYYY", true).isValid())
+                .sort((a, b) => moment(a, "DD.MM.YYYY") - moment(b, "DD.MM.YYYY"));
+      activeDays = {};
+      dayList.forEach(dateStr => { activeDays[dateStr] = true; });
+      dayColors = dayList.map((_, i) => getColorByIndex(i));
+      createDayLegend();
+      createAssetFilters();
+      updateEverything();
+    }
+
+    function createDayLegend() {
+      const legendContainer = document.getElementById("dayLegend");
+      legendContainer.innerHTML = "";
+      dayList.forEach((dateStr, i) => {
+        const dayItem = document.createElement("div");
+        dayItem.className = "dayItem";
+        const colorBox = document.createElement("div");
+        colorBox.className = "dayColorBox";
+        colorBox.style.backgroundColor = dayColors[i];
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.style.display = "none";
+        checkbox.checked = activeDays[dateStr];
+        const dayAbbrev = moment(dateStr, "DD.MM.YYYY").format("ddd");
+        const label = document.createElement("span");
+        label.textContent = `${dateStr} ${dayAbbrev}`;
+        label.style.marginLeft = "5px";
+        label.style.marginRight = "5px";
+        label.style.lineHeight = "1";
+        label.style.textDecoration = activeDays[dateStr] ? "none" : "line-through";
+        let dayProfit = 0;
+        (allData[currentStrategy][dateStr] || []).forEach(trade => {
+          if (assetFilter[currentStrategy][trade.asset]) dayProfit += trade.profit;
+        });
+        const arrowContainer = document.createElement("span");
+        arrowContainer.style.marginLeft = "auto";
+        if (dayProfit > 0) {
+          arrowContainer.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24">
+                        <path fill="#00cf06" d="M4 12l1.41 1.41L11 7.83v12.34h2V7.83l5.59 5.58L20 12l-8-8-8 8z"/>
+                    </svg>`;
+        } else if (dayProfit < 0) {
+          arrowContainer.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24">
+                        <path fill="#cf002a" d="M4 12l1.41-1.41L11 16.17V3.83h2v12.34l5.59-5.58L20 12l-8 8-8-8z"/>
+                    </svg>`;
+        }
+        dayItem.style.backgroundColor = activeDays[dateStr] ? "#f3f3f3" : "#fff";
+        dayItem.addEventListener("click", () => {
+          activeDays[dateStr] = !activeDays[dateStr];
+          checkbox.checked = activeDays[dateStr];
+          label.style.textDecoration = activeDays[dateStr] ? "none" : "line-through";
+          dayItem.style.backgroundColor = activeDays[dateStr] ? "#f3f3f3" : "#fff";
+          updateEverything();
+        });
+        dayItem.appendChild(checkbox);
+        dayItem.appendChild(colorBox);
+        dayItem.appendChild(label);
+        if (arrowContainer.innerHTML !== "") dayItem.appendChild(arrowContainer);
+        legendContainer.appendChild(dayItem);
+      });
+    }
+
+    function updateEverything() {
+      loadChartForStrategy(currentStrategy);
+      updateStrategyInfo(currentStrategy);
+      createAssetFilters();
+    }
+
+    function updateStrategyInfo(strategy) {
+      let totalDeals = 0, buyPlus = 0, buyMinus = 0, sellPlus = 0, sellMinus = 0;
+      let delays = [], filteredTrades = [];
+      let assetWinsLosses = {};
+      dayList.forEach(dateStr => {
+        if (!activeDays[dateStr]) return;
+        const trades = allData[strategy][dateStr] || [];
+        trades.forEach(trade => {
+          if (!assetFilter[currentStrategy][trade.asset]) return;
+          totalDeals++;
+          if (trade.action === "call") {
+            trade.profit > 0 ? buyPlus++ : buyMinus++;
+          } else if (trade.action === "put") {
+            trade.profit > 0 ? sellPlus++ : sellMinus++;
+          }
+          if (trade.openMs !== null && trade.openMs !== undefined) delays.push(trade.openMs);
+          filteredTrades.push(trade);
+          if (!assetWinsLosses[trade.asset]) assetWinsLosses[trade.asset] = { wins: 0, losses: 0 };
+          trade.profit > 0 ? assetWinsLosses[trade.asset].wins++ : trade.profit < 0 && assetWinsLosses[trade.asset].losses++;
+        });
+      });
+      filteredTrades.sort((a, b) => new Date(a.openDate) - new Date(b.openDate));
+      let maxWinStreak = 0, maxLossStreak = 0, currentWinStreak = 0, currentLossStreak = 0;
+      filteredTrades.forEach(trade => {
+        if (trade.profit > 0) { currentWinStreak++; maxWinStreak = Math.max(maxWinStreak, currentWinStreak); currentLossStreak = 0; }
+        else if (trade.profit < 0) { currentLossStreak++; maxLossStreak = Math.max(maxLossStreak, currentLossStreak); currentWinStreak = 0; }
+        else { currentWinStreak = currentLossStreak = 0; }
+      });
+      let maxDelay = delays.length ? Math.max(...delays) : 0;
+      let avgDelay = delays.length ? delays.reduce((sum, d) => sum + d, 0) / delays.length : 0;
+      const m = 5, C = 0.5;
+      let bestAsset = "", bestAdjusted = -Infinity, worstAsset = "", worstAdjusted = Infinity;
+      for (let asset in assetWinsLosses) {
+        let { wins, losses } = assetWinsLosses[asset];
+        let total = wins + losses;
+        let adjustedWinRate = (wins + m * C) / (total + m);
+        if (adjustedWinRate > bestAdjusted) { bestAdjusted = adjustedWinRate; bestAsset = asset; }
+        if (adjustedWinRate < worstAdjusted) { worstAdjusted = adjustedWinRate; worstAsset = asset; }
+      }
+      let winSeriesCount = {}, lossSeriesCount = {};
+      dayList.forEach(dateStr => {
+        if (!activeDays[dateStr]) return;
+        let trades = allData[currentStrategy][dateStr] || [];
+        trades = trades.filter(trade => assetFilter[currentStrategy][trade.asset]);
+        if (!trades.length) return;
+        trades.sort((a, b) => a.hourFloat - b.hourFloat);
+        let currentWinStreakDay = 0, currentLossStreakDay = 0;
+        trades.forEach(trade => {
+          if (trade.profit > 0) {
+            if (currentLossStreakDay >= 2) lossSeriesCount[currentLossStreakDay] = (lossSeriesCount[currentLossStreakDay] || 0) + 1;
+            currentLossStreakDay = 0;
+            currentWinStreakDay++;
+          } else if (trade.profit < 0) {
+            if (currentWinStreakDay >= 2) winSeriesCount[currentWinStreakDay] = (winSeriesCount[currentWinStreakDay] || 0) + 1;
+            currentWinStreakDay = 0;
+            currentLossStreakDay++;
+          } else {
+            if (currentWinStreakDay >= 2) winSeriesCount[currentWinStreakDay] = (winSeriesCount[currentWinStreakDay] || 0) + 1;
+            if (currentLossStreakDay >= 2) lossSeriesCount[currentLossStreakDay] = (lossSeriesCount[currentLossStreakDay] || 0) + 1;
+            currentWinStreakDay = currentLossStreakDay = 0;
+          }
+        });
+        if (currentWinStreakDay >= 2) winSeriesCount[currentWinStreakDay] = (winSeriesCount[currentWinStreakDay] || 0) + 1;
+        if (currentLossStreakDay >= 2) lossSeriesCount[currentLossStreakDay] = (lossSeriesCount[currentLossStreakDay] || 0) + 1;
+      });
+      const infoDiv = document.getElementById("strategyInfo");
+      infoDiv.style.display = "block";
+      infoDiv.innerHTML = `
+        <div class="ifno">
+          <div class="daysProfit" style="margin-bottom: 10px;"><p>Всего сделок:</p> <p style="font-weight: 700;">${totalDeals}</p></div>
+          <div class="daysProfit"><p>Покупка:</p><p>${buyPlus}
+            <svg width="10" height="10" viewBox="0 0 24 24">
+              <path fill="#00cf06" d="M4 12l1.41 1.41L11 7.83v12.34h2V7.83l5.59 5.58L20 12l-8-8-8 8z"/>
+            </svg> ${buyMinus}
+            <svg width="10" height="10" viewBox="0 0 24 24">
+              <path fill="#cf002a" d="M4 12l1.41-1.41L11 16.17V3.83h2v12.34l5.59-5.58L20 12l-8 8-8-8z"/>
+            </svg></p></div>
+          <div class="daysProfit" style="margin-bottom: 10px;"><p>Продажа:</p>
+            <p>${sellPlus}
+              <svg width="10" height="10" viewBox="0 0 24 24">
+                <path fill="#00cf06" d="M4 12l1.41 1.41L11 7.83v12.34h2V7.83l5.59 5.58L20 12l-8-8-8 8z"/>
+              </svg> ${sellMinus}
+              <svg width="10" height="10" viewBox="0 0 24 24">
+                <path fill="#cf002a" d="M4 12l1.41-1.41L11 16.17V3.83h2v12.34l5.59-5.58L20 12l-8 8-8-8z"/>
+              </svg></p></div>
+          <div class="daysProfit"><p>Макс. отклик:</p> <p>${maxDelay} мс</p></div>
+          <div class="daysProfit" style="margin-bottom: 10px;"><p>Сред. отклик:</p> <p>${Math.round(avgDelay)} мс</p></div>
+          <div class="daysProfit"><p>Лучшая пара:</p> <p>${bestAsset}</p></div>
+          <div class="daysProfit"><p>Худшая пара:</p> <p>${worstAsset}</p></div>
+          <div class="daysProfit" style="margin-top: 10px; flex-direction: column;">
+            <div class="SerStat">
+              <p>Мах в плюс:</p>
+              <ul id="winSeriesList"></ul>
+            </div>
+          </div>
+          <div class="daysProfit" style="margin-top: 10px; flex-direction: column;">
+            <div class="SerStat">
+              <p>Мах в минус:</p>
+              <ul id="lossSeriesList"></ul>
+            </div>
+          </div>
+        </div>
+      `;
+      const winList = document.getElementById("winSeriesList");
+      winList.innerHTML = "";
+      Object.keys(winSeriesCount).sort((a, b) => a - b).forEach(streak => {
+        let li = document.createElement("li");
+        li.textContent = `${streak} серии: ${winSeriesCount[streak]}`;
+        li.dataset.type = "win";
+        li.dataset.length = streak;
+        li.style.cursor = "pointer";
+        if (highlightedSeries && highlightedSeries.type === "win" && Number(highlightedSeries.length) === Number(streak))
+          li.style.textDecoration = "underline";
+        li.addEventListener("click", function() {
+          highlightedSeries = (highlightedSeries && highlightedSeries.type === "win" && Number(highlightedSeries.length) === Number(streak))
+                              ? null : { type: "win", length: streak };
+          updateEverything();
+        });
+        winList.appendChild(li);
+      });
+      const lossList = document.getElementById("lossSeriesList");
+      lossList.innerHTML = "";
+      Object.keys(lossSeriesCount).sort((a, b) => a - b).forEach(streak => {
+        let li = document.createElement("li");
+        li.textContent = `${streak} серии: ${lossSeriesCount[streak]}`;
+        li.dataset.type = "loss";
+        li.dataset.length = streak;
+        li.style.cursor = "pointer";
+        if (highlightedSeries && highlightedSeries.type === "loss" && Number(highlightedSeries.length) === Number(streak))
+          li.style.textDecoration = "underline";
+        li.addEventListener("click", function() {
+          highlightedSeries = (highlightedSeries && highlightedSeries.type === "loss" && Number(highlightedSeries.length) === Number(streak))
+                              ? null : { type: "loss", length: streak };
+          updateEverything();
+        });
+        lossList.appendChild(li);
+      });
+    }
+
+    function createAssetFilters() {
+      const container = document.getElementById("assetList");
+      container.innerHTML = "";
+      if (!currentStrategy) return;
+      let aggregated = {};
+      dayList.forEach(dateStr => {
+        if (!activeDays[dateStr]) return;
+        (allData[currentStrategy][dateStr] || []).forEach(trade => {
+          if (!aggregated[trade.asset]) aggregated[trade.asset] = { wins: 0, losses: 0 };
+          trade.profit > 0 ? aggregated[trade.asset].wins++ : aggregated[trade.asset].losses++;
+        });
+      });
+      let assets = Object.keys(aggregated).map(asset => {
+        let { wins, losses } = aggregated[asset];
+        let total = wins + losses;
+        let ratio = total > 0 ? Math.round((wins / total) * 100) : 0;
+        let displayRatio = wins >= losses ? ratio : ratio - 100;
+        return { asset, wins, losses, displayRatio };
+      });
+      if (assetTypeFilter === "plus")
+        assets = assets.filter(a => a.wins >= a.losses).sort((a, b) => b.displayRatio - a.displayRatio);
+      else if (assetTypeFilter === "minus")
+        assets = assets.filter(a => a.wins < a.losses).sort((a, b) => a.displayRatio - b.displayRatio);
+      else {
+        const plus = assets.filter(a => a.wins >= a.losses).sort((a, b) => b.displayRatio - a.displayRatio);
+        const minus = assets.filter(a => a.wins < a.losses).sort((a, b) => a.displayRatio - b.displayRatio);
+        assets = plus.concat(minus);
+      }
+      assets.forEach(({ asset, wins, losses, displayRatio }) => {
+        if (!assetFilter[currentStrategy].hasOwnProperty(asset))
+          assetFilter[currentStrategy][asset] = true;
+        const item = document.createElement("div");
+        item.className = "assetItem" + (assetFilter[currentStrategy][asset] ? " active" : "");
+        let displayName = asset;
+        if (asset.includes("_otc")) {
+          displayName = `
+            <svg width="20" height="10" viewBox="0 0 40 20" xmlns="http://www.w3.org/2000/svg" style="vertical-align: middle;">
+              <text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" font-size="14" font-family="Arial, sans-serif" font-weight="bold" fill="#2196F3">OTC</text>
+            </svg>
+            ${asset.replace("_otc", "")}
+          `;
+        }
+        item.innerHTML = `${displayName} ${wins}\\${losses}\\${displayRatio}%`;
+        item.addEventListener("click", () => {
+          assetFilter[currentStrategy][asset] = !assetFilter[currentStrategy][asset];
+          item.classList.toggle("active");
+          updateEverything();
+          updateToggleState();
+        });
+        container.appendChild(item);
+      });
+      updateToggleState();
+    }
+
+    function getAssetsForActiveDays(strategy) {
+      let setOfAssets = new Set();
+      dayList.forEach(dateStr => {
+        if (!activeDays[dateStr]) return;
+        (allData[strategy][dateStr] || []).forEach(trade => setOfAssets.add(trade.asset));
+      });
+      return [...setOfAssets];
+    }
+
+    function updateToggleState() {
+      const toggle = document.getElementById("toggleAllAssetsSwitch");
+      if (!currentStrategy) return;
+      let relevantAssets = getAssetsForActiveDays(currentStrategy);
+      toggle.checked = relevantAssets.length && relevantAssets.every(asset => assetFilter[currentStrategy][asset]);
+    }
+
+    // Обновленная функция симуляции: теперь учитываем все активные дни
+    function getAverageDataset(strategy) {
+      let datasetsForAvg = [];
+      for (let dateStr in allData[strategy]) {
+        if (!activeDays[dateStr]) continue;
+        let trades = allData[strategy][dateStr].filter(trade => assetFilter[strategy][trade.asset]);
+        if (!trades.length) continue;
+        trades.sort((a, b) => a.hourFloat - b.hourFloat);
+        let cumulative = 0;
+        let points = trades.map(trade => { cumulative += trade.profit; return { x: trade.hourFloat, y: cumulative }; });
+        let interpolated = [];
+        for (let h = 0; h <= 24; h++) {
+          interpolated.push({ x: h, y: linearInterpolate(points, h) });
+        }
+        datasetsForAvg.push(interpolated);
+      }
+      if (!datasetsForAvg.length) {
+        let empty = [];
+        for (let h = 0; h <= 24; h++) empty.push({ x: h, y: 0 });
+        return empty;
+      }
+      let avgDataset = [];
+      for (let h = 0; h <= 24; h++) {
+        let sum = 0, count = 0;
+        datasetsForAvg.forEach(ds => { sum += ds[h].y; count++; });
+        avgDataset.push({ x: h, y: sum / count });
+      }
+      return avgDataset;
+    }
+
+    function linearInterpolate(points, x) {
+      if (!points.length) return 0;
+      if (x <= points[0].x) return points[0].y;
+      if (x >= points[points.length - 1].x) return points[points.length - 1].y;
+      for (let i = 0; i < points.length - 1; i++) {
+        let p0 = points[i], p1 = points[i+1];
+        if (x >= p0.x && x <= p1.x) {
+          let t = (x - p0.x) / (p1.x - p0.x);
+          return p0.y + t * (p1.y - p0.y);
+        }
+      }
+      return 0;
+    }
+
+    function loadChartForStrategy(strategy) {
+      const ctx = document.getElementById("chartCanvas").getContext("2d");
+      let datasets = [];
+      dayList.forEach((dateStr, i) => {
+        if (!activeDays[dateStr]) return;
+        let cumulative = 0;
+        let filtered = (allData[strategy][dateStr] || []).filter(trade => assetFilter[strategy][trade.asset]);
+        if (!filtered.length) return;
+        let points = filtered.map(trade => { cumulative += trade.profit; return { x: trade.hourFloat, y: cumulative, realDate: trade.openDate, ...trade }; });
+        datasets.push({
+          label: dateStr,
+          data: points,
+          fill: false,
+          borderColor: dayColors[i],
+          borderWidth: 2,
+          tension: smoothMode ? smoothTension : 0,
+          pointRadius: smoothMode ? 0 : 3
+        });
+      });
+      if (highlightedSeries) {
+        let { type, length } = highlightedSeries;
+        dayList.forEach((dateStr, i) => {
+          if (!activeDays[dateStr]) return;
+          let cumulative = 0;
+          let filtered = (allData[strategy][dateStr] || []).filter(trade => assetFilter[strategy][trade.asset]);
+          if (!filtered.length) return;
+          let points = filtered.map(trade => { cumulative += trade.profit; return { x: trade.hourFloat, y: cumulative, realDate: trade.openDate, profit: trade.profit }; });
+          let j = 0;
+          while (j < points.length) {
+            if ((type === "win" && points[j].profit > 0) || (type === "loss" && points[j].profit < 0)) {
+              let start = j;
+              while (j < points.length && ((type === "win" && points[j].profit > 0) || (type === "loss" && points[j].profit < 0))) j++;
+              let seqLength = j - start;
+              if (seqLength === Number(length)) {
+                let segmentPoints = points.slice(start, j);
+                datasets.push({
+                  label: `${dateStr} ${type} series (${length})`,
+                  data: segmentPoints,
+                  fill: false,
+                  borderColor: "#000",
+                  borderWidth: 4,
+                  tension: smoothMode ? smoothTension : 0,
+                  pointRadius: smoothMode ? 0 : 4,
+                  borderDash: [5,5],
+                  order: 100000
+                });
+              }
+            } else {
+              j++;
+            }
+          }
+        });
+      }
+      if (simulationEnabled) {
+        let simDataset = getAverageDataset(currentStrategy);
+        datasets.push({
+          label: "Симуляция",
+          data: simDataset,
+          fill: false,
+          borderColor: "gray",
+          borderWidth: 2,
+          tension: smoothMode ? smoothTension : 0,
+          pointRadius: smoothMode ? 0 : 3,
+          borderDash: [5,5],
+          order: 99999
+        });
+      }
+      if (currentChart) currentChart.destroy();
+      currentChart = new Chart(ctx, {
+        type: "line",
+        data: { datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: {
+              type: "linear",
+              min: 0,
+              max: 24,
+              ticks: {
+                stepSize: 1,
+                callback: value => {
+                  let h = Math.floor(value);
+                  let m = Math.round((value - h) * 60);
+                  return h.toString().padStart(2, "0") + ":" + m.toString().padStart(2, "0");
+                }
+              }
+            },
+            y: { beginAtZero: true }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: t => t[0] && t[0].raw ? "Дата/время: " + moment(t[0].raw.realDate).format("YYYY-MM-DD HH:mm:ss") : "",
+                label: t => {
+                  const d = t.raw;
+                  if (!d) return "";
+                  const diff = d.difference !== null ? d.difference.toFixed(6) : "n/a";
+                  return [
+                    "Актив: " + (d.asset || ""),
+                    "Время открытия: " + (d.openMs !== null ? d.openMs : "n/a"),
+                    "Цена открытия: " + (d.openPrice !== null ? d.openPrice : "n/a"),
+                    "Цена закрытия: " + (d.closePrice !== null ? d.closePrice : "n/a"),
+                    "Разница: " + diff
+                  ];
+                }
+              }
+            },
+            zoom: {
+              pan: { enabled: true, mode: 'xy' },
+              zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'xy' }
+            }
+          }
+        }
+      });
+      document.getElementById("placeholderText").style.display = "none";
+      document.getElementById("zoomControls").style.display = "flex";
+    }
+
+    function getColorByIndex(i) {
+      const colors = [
+        "#007bff", "#28a745", "#dc3545", "#ffc107", "#17a2b8",
+        "#6f42c1", "#fd7e14", "#20c997", "#e83e8c", "#6610f2"
+      ];
+      return colors[i % colors.length];
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+      const copyBtn = document.getElementById("copyCodeBtn");
+      if (copyBtn) {
+        copyBtn.addEventListener("click", () => {
+          const codeSnippet = document.getElementById("codeSnippet");
+          const codeText = codeSnippet.textContent;
+          navigator.clipboard.writeText(codeText).then(() => { alert("Содержимое скопировано!"); })
+            .catch(err => { alert("Ошибка при копировании: " + err); });
+        });
+      }
+    });
+
+    document.getElementById('codeSnippet').addEventListener('click', function() {
+      this.classList.toggle('expanded');
+    });
+  </script>
+</body>
+</html>

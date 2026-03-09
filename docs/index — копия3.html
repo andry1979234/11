@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>KASPER Analytics - График стратегий</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 16px;
+            line-height: 1.5;
+            color: #333;
+            background-color: #ebebeb;
+        }
+
+        #mainContainer {
+            display: flex;
+            justify-content: center;
+        }
+
+        #strategyLabel {
+            font-size: 12px;
+            margin-bottom: 3px;
+            margin-top: 5px;
+        }
+
+        #chartContainer {
+            position: relative;
+            min-width: 600px;
+            height: 500px;
+            width: 100%;
+        }
+
+        #placeholderText li {
+            font-size: 14px;
+        }
+
+        /* Поле с инструкциями, видимое до загрузки графика */
+        #placeholderText {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow-y: auto;
+            padding: 20px;
+            box-sizing: border-box;
+            background-color: #f7f7f7;
+            color: #555;
+            font-size: 16px;
+            z-index: 1;
+        }
+
+        /* Контейнер для кода с кнопкой Copy */
+        #codeContainer {
+            position: relative;
+        }
+
+        .ifno p {
+            margin: 0;
+            font-size: 13px;
+            line-height: 1.2;
+            margin-bottom: 10px;
+        }
+
+        select {
+            border: 1px solid #cccccc;
+            outline: none;
+            font-size: 12px;
+            color: #393939;
+            padding: 8px 5px;
+            border-radius: 7px;
+            background: #f3f3f3;
+        }
+
+        select:focus {
+            border: 1px solid #cccccc;
+            outline: none;
+            box-shadow: none;
+        }
+
+        #zoomControls button {
+            background: #f3f3f3;
+            border: 1px solid #cccccc;
+            border-radius: 5px;
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+        }
+
+        /* Стили для блока кода */
+        #codeSnippet {
+            background-color: #2d2d2d;
+            color: #e9e22d;
+            font-family: 'Source Code Pro', Menlo, Monaco, Consolas, monospace;
+            font-size: 10px;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            margin: 5px 0;
+            text-align: left;
+        }
+
+        /* Кнопка Copy, визуально внутри блока кода */
+        #copyCodeBtn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            font-size: 12px;
+            background-color: rgba(33, 150, 243, 0.8);
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            padding: 4px 8px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        /* Левое меню */
+        .leftMenu {
+            display: flex;
+            flex-direction: column;
+            width: 200px;
+            margin-right: 20px;
+        }
+
+        .leftMenu a {
+            margin-bottom: 10px;
+            font-size: 20px;
+            text-decoration: none;
+            color: #2196F3;
+        }
+
+        #strategyInfo {
+            background: #f3f3f3;
+            border: 1px solid #cccccc;
+            border-radius: 5px;
+            padding: 10px;
+            margin-top: 10px;
+            display: none;
+        }
+
+        .leftMenu button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            background-color: #2196F3;
+            color: white;
+            cursor: pointer;
+            margin-bottom: 10px;
+            white-space: nowrap;
+        }
+
+        .leftMenu select {
+            margin-bottom: 10px;
+        }
+
+        /* Фильтры активов */
+        #assetFilters {
+            max-width: 280px;
+            display: none;
+            margin-left: 20px;
+        }
+
+        .assetItem {
+            margin-bottom: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            text-decoration: line-through;
+            border: 1px solid #cccccc;
+            border-radius: 5px;
+            padding: 5px;
+            background: #ffffff;
+            white-space: nowrap;
+        }
+
+        .assetItem.active {
+            text-decoration: none;
+            background: #f3f3f3;
+        }
+
+        #assetTypeSelector {
+            margin: 10px 0;
+            width: 100%;
+        }
+
+        .header-with-button {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        /* Toggle-переключатели */
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 40px;
+            height: 20px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-switch label {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: 0.4s;
+            border-radius: 20px;
+        }
+
+        .toggle-switch label:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background-color: #fff;
+            transition: 0.4s;
+            border-radius: 50%;
+        }
+
+        .toggle-switch input:checked+label {
+            background-color: #2196F3;
+        }
+
+        .toggle-switch input:checked+label:before {
+            transform: translateX(20px);
+        }
+
+        /* Кнопки зума */
+        #chartContainer {
+            position: relative;
+        }
+
+        #zoomControls {
+            position: absolute;
+            top: 38px;
+            right: 20px;
+            z-index: 10;
+            display: none;
+            gap: 5px;
+            flex-direction: column;
+        }
+    </style>
+
+    <!-- Подключаем Chart.js, Moment.js и плагин зума -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/moment@2.29.1/moment.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@1.2.1/dist/chartjs-plugin-zoom.min.js"></script>
+</head>
+
+<body>
+    <div style="padding: 50px 10%;">
+        <div id="mainContainer">
+            <div class="leftMenu">
+                <!-- Логотип -->
+                <a href="#">
+                    <svg width="100%" height="40" viewBox="0 0 100 40" xmlns="http://www.w3.org/2000/svg">
+                        <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" font-size="40" fill="#2196F3" font-weight="900">
+                            KASPER Analytics
+                        </text>
+                    </svg>
+                </a>
+                <!-- Кнопка для загрузки файла -->
+                <button id="loadFileBtn">Загрузить данные</button>
+                <!-- Скрытый input для файла -->
+                <input type="file" id="fileInput" accept=".json, .txt" style="display: none" />
+                <!-- Выпадающий список для выбора стратегии, изначально скрыт -->
+                <select id="strategySelect" style="display: none;"></select>
+                <!-- Блок с информацией по стратегии -->
+                <div id="strategyInfo"></div>
+            </div>
+            <div id="chartContainer">
+                <!-- Поле с инструкциями, видимое до загрузки графика -->
+                <div id="placeholderText">
+                    Как пользоваться сервисом:
+                    <ul>
+                        <li>Откройте PocketOptionRobot и нажмите F12</li>
+                        <li>В терминале, выберите Console и вставьте код:
+                            <div id="codeContainer">
+                                <pre id="codeSnippet">(async function() {
+    const dbName = 'pocketOptionRobot';
+    const storeName = 'history';
+    const openRequest = indexedDB.open(dbName);
+    openRequest.onsuccess = function(event) {
+        const db = event.target.result;
+        const tx = db.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        const getAllRequest = store.getAll();
+        getAllRequest.onsuccess = function(e) {
+            const allData = e.target.result;
+            console.log('Полученные данные:', allData);
+            const jsonExport = JSON.stringify(allData, null, 2);
+            console.log('JSON:\n', jsonExport);
+        };
+    };
+})();</pre>
+                                <button id="copyCodeBtn">Копировать</button>
+                            </div>
+                        </li>
+                        <li>Дождитесь загрузки данных и в самой нижней строчке нажмите "Copy"</li>
+                        <li>Сохраните данные в любом тестовом файле .txt</li>
+                        <li>Загрузите файл</li>
+                    </ul>
+                </div>
+                <canvas id="chartCanvas"></canvas>
+                <!-- Контейнер для кнопок зума, изначально скрыт -->
+                <div id="zoomControls">
+                    <button id="zoomInBtn">+</button>
+                    <button id="zoomOutBtn">–</button>
+                    <button id="resetZoomBtn">
+                        <svg width="10" height="10" id="Layer_2" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" data-name="Layer 2">
+                            <path d="m58 30v2a26.023 26.023 0 1 1 -6.34-17h-10.66v4h17v-17h-4v9.622a29.987 29.987 0 1 0 8 20.378v-2z" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div id="assetFilters">
+                <!-- Toggle для сглаживания -->
+                <div class="header-with-button" style="margin-bottom: 10px;">
+                    <p style="margin: 0; font-size: 12px;">Гладкий</p>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="smoothToggle">
+                        <label for="smoothToggle"></label>
+                    </div>
+                </div>
+                <!-- Заголовок "Активы" и toggle "Все активы" -->
+                <div class="header-with-button">
+                    <p style="margin: 0; font-size: 12px;">Активы</p>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="toggleAllAssetsSwitch">
+                        <label for="toggleAllAssetsSwitch"></label>
+                    </div>
+                </div>
+                <select id="assetTypeSelector">
+                    <option value="all">Все</option>
+                    <option value="plus">Плюс</option>
+                    <option value="minus">Минус</option>
+                </select>
+                <div id="assetList"></div>
+            </div>
+        </div>
+    </div>
+    <script>
+        let localOffsetHours = 3;
+        let allData = {};
+        let currentChart = null;
+        let currentStrategy = null;
+        let assetFilter = {};
+        let assetStats = {};
+        let assetTypeFilter = "all";
+
+        // Список дат для выбранной стратегии (в порядке сортировки)
+        let dayList = [];
+        // Показывает, включён ли день в расчёты (true/false)
+        let activeDays = {};
+
+        // Переменные для режима сглаживания
+        let smoothMode = false;
+        const smoothTension = 1; // степень сглаживания
+
+        // При клике на кнопку "Загрузить данные" выбираем файл
+        document.getElementById("loadFileBtn").addEventListener("click", () => {
+            document.getElementById("fileInput").click();
+        });
+
+        // Событие изменения input файла
+        document.getElementById("fileInput").addEventListener("change", function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const fileContent = e.target.result;
+                let data;
+                try {
+                    // Пытаемся распарсить весь файл как JSON
+                    data = JSON.parse(fileContent);
+                    if (!Array.isArray(data)) {
+                        data = [data];
+                    }
+                } catch (jsonError) {
+                    // Если парсинг не удался, пробуем обработать файл как текст,
+                    // где каждая строка может быть JSON-объектом
+                    data = fileContent.split('\n').map(line => {
+                        try {
+                            return JSON.parse(line);
+                        } catch (lineError) {
+                            return null;
+                        }
+                    }).filter(item => item !== null);
+                    if (data.length === 0) {
+                        alert("Ошибка парсинга данных из текстового файла");
+                        return;
+                    }
+                }
+                processData(data);
+            };
+            reader.readAsText(file);
+        });
+
+        // Переключатель "Гладкий"
+        document.getElementById("smoothToggle").addEventListener("change", function() {
+            smoothMode = this.checked;
+            if (currentStrategy) {
+                updateEverything();
+            }
+        });
+
+        // Кнопки зума: +, – и сброс
+        document.getElementById("zoomInBtn").addEventListener("click", () => {
+            if (currentChart) currentChart.zoom(1.1);
+        });
+        document.getElementById("zoomOutBtn").addEventListener("click", () => {
+            if (currentChart) currentChart.zoom(0.9);
+        });
+        document.getElementById("resetZoomBtn").addEventListener("click", () => {
+            if (currentChart) currentChart.resetZoom();
+        });
+
+        // Переключатель "Toggle All" для активов
+        document.getElementById("toggleAllAssetsSwitch").addEventListener("change", (event) => {
+            if (!currentStrategy || !assetFilter[currentStrategy]) return;
+            // Собираем актуальный список активов (по активным дням)
+            let relevantAssets = getAssetsForActiveDays(currentStrategy);
+            if (relevantAssets.length === 0) return;
+
+            const turnOn = event.target.checked;
+            relevantAssets.forEach(asset => {
+                assetFilter[currentStrategy][asset] = turnOn;
+            });
+            createAssetFilters(); 
+            updateEverything();
+        });
+
+        // Фильтр "Плюс/Минус/Все"
+        document.getElementById("assetTypeSelector").addEventListener("change", function(e) {
+            assetTypeFilter = e.target.value;
+            createAssetFilters();
+            updateEverything();
+        });
+
+        // Обрабатываем все данные
+        function processData(dataArray) {
+            allData = {};
+            assetFilter = {};
+            assetStats = {};
+
+            dataArray.forEach(record => {
+                let strategy = record.altStrategyName || "Unknown";
+                if (!allData[strategy]) allData[strategy] = {};
+                if (!assetFilter[strategy]) assetFilter[strategy] = {};
+                if (!assetStats[strategy]) assetStats[strategy] = {};
+
+                let asset = record.asset || "Unknown asset";
+                if (!(asset in assetFilter[strategy])) assetFilter[strategy][asset] = true;
+                if (!assetStats[strategy][asset]) assetStats[strategy][asset] = { wins: 0, losses: 0 };
+
+                let openMoment = moment(record.openTime, "YYYY-MM-DD HH:mm:ss").add(localOffsetHours, "hours");
+                let openDate = openMoment.toDate();
+                let dateStr = openMoment.format("DD.MM.YYYY");
+                let hourFloat = openDate.getHours() + openDate.getMinutes() / 60;
+
+                let openMs = record.openMs || null;
+                let openPrice = record.openPrice || null;
+                let closePrice = record.closePrice || null;
+                let difference = (openPrice !== null && closePrice !== null) ? (closePrice - openPrice) : null;
+
+                let profit = null;
+                if (Array.isArray(record.comments)) {
+                    for (let c of record.comments) {
+                        if (c.mark?.includes("comments.successclose") && c.parms?.profit !== undefined) {
+                            profit = c.parms.profit;
+                            break;
+                        }
+                    }
+                }
+                if (profit === null && record.profit !== undefined) profit = record.profit;
+                if (profit === null) profit = 0;
+
+                if (profit > 0) assetStats[strategy][asset].wins++;
+                else if (profit < 0) assetStats[strategy][asset].losses++;
+
+                if (!allData[strategy][dateStr]) {
+                    allData[strategy][dateStr] = [];
+                }
+                // Сохраняем также поле action
+                allData[strategy][dateStr].push({
+                    hourFloat,
+                    openDate,
+                    profit,
+                    asset,
+                    openMs,
+                    openPrice,
+                    closePrice,
+                    difference,
+                    action: record.action 
+                });
+            });
+
+            // Сортируем сделки внутри каждого дня
+            for (let strat in allData) {
+                for (let dateStr in allData[strat]) {
+                    allData[strat][dateStr].sort((a, b) => a.hourFloat - b.hourFloat);
+                }
+            }
+
+            // Заполняем select стратегий
+            const strategySelect = document.getElementById("strategySelect");
+            strategySelect.style.display = "none";
+            strategySelect.innerHTML = "";
+            Object.keys(allData).forEach(strategy => {
+                let option = document.createElement("option");
+                option.value = strategy;
+                option.innerText = strategy;
+                strategySelect.appendChild(option);
+            });
+
+            // Добавляем подпись "Стратегия" перед select, если её ещё нет
+            if (!document.getElementById("strategyLabel")) {
+                const label = document.createElement("label");
+                label.id = "strategyLabel";
+                label.innerText = "Стратегия";
+                strategySelect.parentNode.insertBefore(label, strategySelect);
+            }
+
+            strategySelect.addEventListener("change", (e) => {
+                selectStrategy(e.target.value);
+            });
+            if (strategySelect.options.length > 0) {
+                strategySelect.style.display = "block";
+                strategySelect.value = strategySelect.options[0].value;
+                selectStrategy(strategySelect.value);
+            }
+
+            if (Object.keys(allData).length > 0) {
+                document.getElementById("placeholderText").style.display = "none";
+            } else {
+                document.getElementById("placeholderText").style.display = "block";
+            }
+
+            if (Object.keys(allData).length > 0) {
+                document.getElementById("assetFilters").style.display = "block";
+            } else {
+                document.getElementById("assetFilters").style.display = "none";
+            }
+        }
+
+        // Выбор стратегии
+        function selectStrategy(strategy) {
+            currentStrategy = strategy;
+
+            // Формируем список дней (отсортированный)
+            dayList = Object.keys(allData[strategy])
+                .sort((a, b) => moment(a, "DD.MM.YYYY") - moment(b, "DD.MM.YYYY"));
+
+            // По умолчанию все дни включены
+            activeDays = {};
+            dayList.forEach(dateStr => {
+                activeDays[dateStr] = true;
+            });
+
+            // Создаём фильтр активов
+            createAssetFilters();
+
+            // Рисуем график и пересчитываем статистику
+            updateEverything();
+        }
+
+        // Общая функция пересчёта (график + инфо + список активов)
+        function updateEverything() {
+            loadChartForStrategy(currentStrategy);
+            updateStrategyInfo(currentStrategy);
+            createAssetFilters();
+        }
+
+        // Строим график
+        function loadChartForStrategy(strategy) {
+            const ctx = document.getElementById("chartCanvas").getContext("2d");
+            let datasets = [];
+
+            // Собираем по порядку все дни; каждый день — отдельный dataset
+            dayList.forEach((dateStr, i) => {
+                // Если день отключён, просто пропускаем его при формировании datasets
+                if (!activeDays[dateStr]) return;
+
+                // Фильтруем сделки по активным активам
+                let tradesThisDay = allData[strategy][dateStr] || [];
+                let filtered = tradesThisDay.filter(trade => assetFilter[strategy][trade.asset]);
+
+                // Создаём точки (даже если их 0, всё равно добавим dataset, чтобы день не пропадал из легенды)
+                let cumulative = 0;
+                let points = filtered.map(trade => {
+                    cumulative += trade.profit;
+                    return {
+                        x: trade.hourFloat,
+                        y: cumulative,
+                        realDate: trade.openDate,
+                        ...trade
+                    };
+                });
+
+                datasets.push({
+                    label: dateStr,
+                    data: points,
+                    fill: false,
+                    borderColor: getColorByIndex(i),
+                    borderWidth: 2,
+                    tension: smoothMode ? smoothTension : 0,
+                    pointRadius: smoothMode ? 0 : 3,
+                    // Если изначально нет сделок (filtered.length=0), всё равно показываем день в легенде
+                    hidden: false
+                });
+            });
+
+            if (currentChart) currentChart.destroy();
+
+            currentChart = new Chart(ctx, {
+                type: "line",
+                data: { datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: "linear",
+                            min: 0,
+                            max: 24,
+                            ticks: {
+                                stepSize: 1,
+                                callback: value => {
+                                    let h = Math.floor(value);
+                                    let m = Math.round((value - h) * 60);
+                                    return h.toString().padStart(2, "0") + ":" + m.toString().padStart(2, "0");
+                                }
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: "Кумулятивная прибыль"
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            // Переопределяем onClick, чтобы помимо скрытия линии
+                            // также обновлять активность дня и пересчитывать статистику
+                            onClick: (evt, legendItem, legend) => {
+                                const index = legendItem.datasetIndex;
+                                const chart = legend.chart;
+                                const ds = chart.data.datasets[index];
+                                if (!ds) return;
+
+                                // Определяем дату, соответствующую этому dataset
+                                const dateStr = ds.label;
+                                // Текущее состояние скрытости
+                                const isHidden = ds.hidden === true;
+
+                                // Меняем состояние дня (activeDays[dateStr])
+                                // если раньше был "true", делаем "false", и наоборот
+                                activeDays[dateStr] = isHidden; // если было скрыто, включаем, и наоборот
+
+                                // Устанавливаем hidden
+                                ds.hidden = !isHidden;
+
+                                // Обновляем график
+                                chart.update();
+
+                                // Пересчитываем инфо и фильтры
+                                updateStrategyInfo(currentStrategy);
+                                createAssetFilters();
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                title: t => {
+                                    if (!t[0] || !t[0].raw) return "";
+                                    return "Дата/время: " + moment(t[0].raw.realDate).format("YYYY-MM-DD HH:mm:ss");
+                                },
+                                label: t => {
+                                    const d = t.raw;
+                                    if (!d) return "";
+                                    const diff = d.difference !== null ? d.difference.toFixed(6) : "n/a";
+                                    return [
+                                        "Актив: " + (d.asset || ""),
+                                        "openMs: " + (d.openMs !== null ? d.openMs : "n/a"),
+                                        "Цена открытия: " + (d.openPrice !== null ? d.openPrice : "n/a"),
+                                        "Цена закрытия: " + (d.closePrice !== null ? d.closePrice : "n/a"),
+                                        "Разница: " + diff
+                                    ];
+                                }
+                            }
+                        },
+                        zoom: {
+                            pan: {
+                                enabled: true,
+                                mode: 'xy'
+                            },
+                            zoom: {
+                                wheel: {
+                                    enabled: true
+                                },
+                                pinch: {
+                                    enabled: true
+                                },
+                                mode: 'xy'
+                            }
+                        }
+                    }
+                }
+            });
+
+            document.getElementById("placeholderText").style.display = "none";
+            document.getElementById("zoomControls").style.display = "flex";
+        }
+
+        // Обновляем текстовую информацию (strategyInfo)
+        function updateStrategyInfo(strategy) {
+            let totalDeals = 0;
+            let buyPlus = 0;
+            let buyMinus = 0;
+            let sellPlus = 0;
+            let sellMinus = 0;
+
+            // Проходим только по включённым дням
+            dayList.forEach(dateStr => {
+                if (!activeDays[dateStr]) return; // если день отключён, пропускаем
+                const trades = allData[strategy][dateStr] || [];
+                trades.forEach(trade => {
+                    if (!assetFilter[strategy][trade.asset]) return; // пропускаем отключённые активы
+                    totalDeals++;
+                    if (trade.action === "call") {
+                        if (trade.profit > 0) buyPlus++;
+                        else buyMinus++;
+                    } else if (trade.action === "put") {
+                        if (trade.profit > 0) sellPlus++;
+                        else sellMinus++;
+                    }
+                });
+            });
+
+            const infoDiv = document.getElementById("strategyInfo");
+            infoDiv.style.display = "block";
+            infoDiv.innerHTML = `
+                <div class="ifno">
+                    <p>Всего сделок: ${totalDeals}</p>
+                    <svg width="40" height="20" viewBox="0 0 40 20" xmlns="http://www.w3.org/2000/svg" style="vertical-align: middle;">
+                      <text x="40%" y="50%" text-anchor="middle" dominant-baseline="middle" font-size="14" font-family="Arial, sans-serif" font-weight="bold" fill="#00cf06">
+                        BUY
+                      </text>
+                    </svg>
+                    <p>${buyPlus}+ \\ ${buyMinus}-</p> 
+                    <svg width="40" height="20" viewBox="0 0 40 20" xmlns="http://www.w3.org/2000/svg" style="vertical-align: middle;">
+                      <text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" font-size="14" font-family="Arial, sans-serif" font-weight="bold" fill="#cf002a">
+                        SELL
+                      </text>
+                    </svg>
+                    <p>${sellPlus}+ \\ ${sellMinus}-</p> 
+                </div>
+            `;
+        }
+
+        // Фильтр активов (учитываем только активные дни)
+        function createAssetFilters() {
+            const container = document.getElementById("assetList");
+            container.innerHTML = "";
+            if (!currentStrategy) return;
+
+            // Собираем статистику по активам только за включённые дни
+            let aggregated = {};
+            dayList.forEach(dateStr => {
+                if (!activeDays[dateStr]) return;
+                const trades = allData[currentStrategy][dateStr] || [];
+                trades.forEach(trade => {
+                    if (!aggregated[trade.asset]) {
+                        aggregated[trade.asset] = { wins: 0, losses: 0 };
+                    }
+                    if (trade.profit > 0) aggregated[trade.asset].wins++;
+                    else if (trade.profit < 0) aggregated[trade.asset].losses++;
+                });
+            });
+
+            // Превращаем в массив и сортируем
+            let assets = Object.keys(aggregated).map(asset => {
+                let { wins, losses } = aggregated[asset];
+                let total = wins + losses;
+                let ratio = total > 0 ? Math.round((wins / total) * 100) : 0;
+                // Если актив больше выигрышей, то ratio оставляем, иначе (ratio-100).
+                let displayRatio = wins >= losses ? ratio : ratio - 100;
+                return { asset, wins, losses, displayRatio };
+            });
+
+            // Фильтруем плюс/минус/все
+            if (assetTypeFilter === "plus") {
+                assets = assets.filter(a => a.wins >= a.losses)
+                               .sort((a, b) => b.displayRatio - a.displayRatio);
+            } else if (assetTypeFilter === "minus") {
+                assets = assets.filter(a => a.wins < a.losses)
+                               .sort((a, b) => a.displayRatio - b.displayRatio);
+            } else {
+                const plus = assets.filter(a => a.wins >= a.losses)
+                                   .sort((a, b) => b.displayRatio - a.displayRatio);
+                const minus = assets.filter(a => a.wins < a.losses)
+                                    .sort((a, b) => a.displayRatio - b.displayRatio);
+                assets = plus.concat(minus);
+            }
+
+            // Рисуем список активов
+            assets.forEach(({ asset, wins, losses, displayRatio }) => {
+                // Если у нас в глобальном assetFilter[strategy] нету этого актива (вдруг?), инициализируем
+                if (!assetFilter[currentStrategy].hasOwnProperty(asset)) {
+                    assetFilter[currentStrategy][asset] = true;
+                }
+                const item = document.createElement("div");
+                item.className = "assetItem" + (assetFilter[currentStrategy][asset] ? " active" : "");
+                let displayName = asset;
+                if (asset.includes("_otc")) {
+                    displayName = `
+                        <svg width="20" height="10" viewBox="0 0 40 20"
+                             xmlns="http://www.w3.org/2000/svg"
+                             style="vertical-align: middle;">
+                          <text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle"
+                                font-size="14" font-family="Arial, sans-serif" font-weight="bold"
+                                fill="#2196F3">
+                            OTC
+                          </text>
+                        </svg>
+                        ${asset.replace("_otc", "")}
+                    `;
+                }
+                item.innerHTML = `${displayName} ${wins}\\${losses}\\${displayRatio}%`;
+                item.addEventListener("click", () => {
+                    assetFilter[currentStrategy][asset] = !assetFilter[currentStrategy][asset];
+                    item.classList.toggle("active");
+                    updateEverything();
+                    updateToggleState();
+                });
+                container.appendChild(item);
+            });
+
+            updateToggleState();
+        }
+
+        // Получаем активы, которые реально встречаются в активных днях
+        function getAssetsForActiveDays(strategy) {
+            let setOfAssets = new Set();
+            dayList.forEach(dateStr => {
+                if (!activeDays[dateStr]) return;
+                (allData[strategy][dateStr] || []).forEach(trade => {
+                    setOfAssets.add(trade.asset);
+                });
+            });
+            return [...setOfAssets];
+        }
+
+        // Обновляем состояние переключателя "Toggle All Assets"
+        function updateToggleState() {
+            const toggle = document.getElementById("toggleAllAssetsSwitch");
+            if (!currentStrategy) return;
+            let relevantAssets = getAssetsForActiveDays(currentStrategy);
+            if (relevantAssets.length === 0) {
+                toggle.checked = false;
+                return;
+            }
+            const allActive = relevantAssets.every(asset => assetFilter[currentStrategy][asset]);
+            toggle.checked = allActive;
+        }
+
+        // Функция для получения цвета по индексу (циклически)
+        function getColorByIndex(i) {
+            const colors = [
+                "#007bff", "#28a745", "#dc3545", "#ffc107", "#17a2b8",
+                "#6f42c1", "#fd7e14", "#20c997", "#e83e8c", "#6610f2"
+            ];
+            return colors[i % colors.length];
+        }
+
+        // Логика копирования кода при нажатии кнопки "Copy"
+        document.addEventListener("DOMContentLoaded", function() {
+            const copyBtn = document.getElementById("copyCodeBtn");
+            if (copyBtn) {
+                copyBtn.addEventListener("click", () => {
+                    const codeSnippet = document.getElementById("codeSnippet");
+                    const codeText = codeSnippet.textContent;
+                    navigator.clipboard.writeText(codeText).then(() => {
+                        alert("Содержимое скопировано!");
+                    }).catch(err => {
+                        alert("Ошибка при копировании: " + err);
+                    });
+                });
+            }
+        });
+    </script>
+</body>
+
+</html>
